@@ -3,7 +3,7 @@ import { listenAddNodes, unlistenAddNodes } from './observer'
 import { localSource } from '@/api/db-api'
 import addonConfig from '../../../addon.config.mjs'
 import { formatBytes } from '@/utils/common'
-import { modals, notifications, openModal } from '@pulsesync/addon-sdk'
+import { modals, notifications } from '@pulsesync/addon-sdk'
 
 let listener: null | ((el: HTMLElement) => void) = null
 
@@ -17,16 +17,21 @@ export function toggleSettingsHook(value: boolean) {
     }
 }
 
+function createClearDBSettingsItem() {
+    const el = <SettingsItem onclick={() => showConfirmationModal(el)}>Очистить базу данных FckCensor</SettingsItem>;
+    return el;
+}
+
 export function prepareSettingsOptions() {
     listener = listenAddNodes(settingsList => {
         settingsList.insertBefore(
-            <SettingsItem onclick={showConfirmationModal}>Очистить базу данных FckCensor</SettingsItem>,
+            createClearDBSettingsItem(),
             settingsList.children[1],
         )
     }, '[data-test-id="SETTINGS_LIST"]')
 }
 
-async function showConfirmationModal() {
+async function showConfirmationModal(settingsItem?: HTMLElement) {
     const confirmed = await modals.confirm({
         title: `Вы действительно хотите очистить базу данных аддона ${addonConfig.name}?`,
         message: `Это очистит все пользовательские данные аддона ${addonConfig.name}, а именно подмены информации о альбомах, исполнителях, треках (и их аудиопотоки), которые были подменены вручную через окна подмены. Это действие невозможно отменить.`,
@@ -35,6 +40,7 @@ async function showConfirmationModal() {
     if (confirmed) {
         await localSource.deleteDb()
         notifications.info('База данных FckCensor очищена.')
+        settingsItem?.replaceWith(createClearDBSettingsItem())
     }
 }
 
