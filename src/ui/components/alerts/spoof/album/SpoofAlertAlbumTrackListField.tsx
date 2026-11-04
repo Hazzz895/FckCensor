@@ -165,7 +165,7 @@ export class DiskNode extends ElementWrap implements IGetValue<Track[]> {
         super()
     }
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         const header =
             this.displayIndex !== undefined ? (
                 <div class="TextVolume_root__wxSaK">

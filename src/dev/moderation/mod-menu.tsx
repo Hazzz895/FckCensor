@@ -62,7 +62,7 @@ abstract class MenuWindow extends ElementWrap {
         this.element.style.top = `${value}px`
     }
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         return (
             <div style={`z-index:99999; position: absolute; left: ${this._x}px; top: ${this._y}px`}>
                 {(this.windowTitleBar = new MenuWindowTitleBar(this)).element}
@@ -106,7 +106,7 @@ class MenuWindowTitleBar extends ElementWrap {
         this.reRenderElement()
     }
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         return (
             <div
                 onpointerdown={this.pointerDown.bind(this)}
@@ -214,7 +214,7 @@ class AiAnaliticsResultList extends ElementWrap {
         setProgress(parsed - 1)
     }
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         const rows = this._results.length ? (
             this._results.map((r, i) => {
                 const levelColor = r.level === 'high' ? '#fca5a5' : r.level === 'medium' ? '#fbbf24' : r.level === 'low' ? '#93c5fd' : 'black'
@@ -341,7 +341,7 @@ class ReportsWindow extends MenuWindow {
 }
 
 class ReportsResultList extends ElementWrap {
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         const rows = this._reports.length ? (
             this._reports.map(report => (
                 <tr key={report.id}>

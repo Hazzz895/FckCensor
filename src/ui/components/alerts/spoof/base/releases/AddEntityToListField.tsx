@@ -8,7 +8,7 @@ import styles from '@/styles.module.scss'
 export class AddEntityToListField<T extends Release> extends Searchable<T> {
     public searching = false
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         if (!this.searching) {
             return (
                 <AddSpoofAlertFieldButton
@@ -23,7 +23,7 @@ export class AddEntityToListField<T extends Release> extends Searchable<T> {
                     placeholder="Поиск..."
                 />
             )
-            field.querySelector('input')?.replaceWith(super.createElement())
+            field.querySelector('input')?.replaceWith(super.render())
             this.input?.classList.add('EditContentModal_input__8O8GH', styles.i)
             return field
         }

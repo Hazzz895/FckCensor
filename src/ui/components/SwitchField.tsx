@@ -47,7 +47,7 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
 
     private labelElement?: HTMLElement
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         const el = (
             <div class={styles.Switch + ' EditContentModal_field__rexIL'}>
                 <div class={styles.Switch}>

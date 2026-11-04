@@ -16,7 +16,7 @@ export class ReportCensorActionButton extends ElementWrap<HTMLButtonElement> {
     private busy = false
     private disabled = false
 
-    protected createElement() {
+    protected render() {
         return (
             <ActionButton {...(this.disabled || this.busy ? { disabled: true } : {})} onclick={this.onReport.bind(this)}>
                 Сообщить о цензуре

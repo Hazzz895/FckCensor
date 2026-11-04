@@ -32,7 +32,7 @@ export abstract class SpoofAlertReleasesListField<T> extends SpoofAlertEntityPro
 
     protected releaseNodes: (ElementWrap & IGetValue<T>)[] = []
 
-    protected createElement() {
+    protected render() {
         this.releaseNodes = []
         return (
             <TextField

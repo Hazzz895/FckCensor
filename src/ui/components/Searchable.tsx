@@ -19,7 +19,7 @@ export class Searchable<T extends SpoofableEntity> extends ElementWrap {
 
     public entity?: T
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         return (
             <div style="position: relative">
                 {

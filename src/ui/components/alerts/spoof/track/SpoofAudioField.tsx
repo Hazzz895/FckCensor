@@ -39,7 +39,7 @@ export class SpoofAudioField extends SpoofAlertEntityPropertyField<number | unde
         super(alert, 'durationMs', alert.entity.durationMs)
     }
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         return (
             <div
                 class={'EditContentModal_field__rexIL ' + styles.i}

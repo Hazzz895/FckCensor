@@ -20,7 +20,7 @@ export class SpoofAlertInputField extends SpoofAlertEntityPropertyField<string> 
         return prop != this.originalValue
     }
 
-    createElement(): HTMLElement {
+    render(): HTMLElement {
         return <TextField header={this.label} placeholder={this.originalValue} value={this.initialValue} />
     }
 }

@@ -15,7 +15,7 @@ export default class SpoofAlertCustomPropertyField extends SpoofAlertEntityPrope
     private propertyValueField: HTMLElement = null!
     private propertyTypeField: HTMLSelectElement = null!
 
-    createElement(): HTMLElement {
+    render(): HTMLElement {
         this.propertyNameField = (
             <TextField list="FckCensorEntityPropertiesList" oninput={this.onPropertyNameChanged.bind(this)} placeholder="Название" />
         )

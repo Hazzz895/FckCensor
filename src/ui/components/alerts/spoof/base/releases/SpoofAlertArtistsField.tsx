@@ -61,7 +61,7 @@ export class SpoofAlertArtistsField extends SpoofAlertEntityPropertyField<Artist
         }
     }
 
-    createElement(): HTMLElement {
+    render(): HTMLElement {
         this._element = (
             <TextField
                 Tag="div"

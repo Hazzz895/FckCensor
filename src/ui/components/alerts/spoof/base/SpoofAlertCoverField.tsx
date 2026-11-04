@@ -52,7 +52,7 @@ export class SpoofAlertCoverField extends SpoofAlertEntityPropertyField {
         return !!this.file || prop !== original
     }
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         let coverUri = this.currentImageUrl || getEntityCoverUri(this.alert.entity)
         if (coverUri) {
             coverUri = httpsify(coverUri)

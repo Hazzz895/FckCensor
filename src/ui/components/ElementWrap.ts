@@ -1,14 +1,14 @@
 export default abstract class ElementWrap<T extends HTMLElement = HTMLElement> {
     protected _element: T = null!
 
-    protected abstract createElement(): HTMLElement
+    protected abstract render(): HTMLElement
 
     private initElement() {
-        return (this._element = this.createElement() as T)
+        return (this._element = this.render() as T)
     }
 
     public reRenderElement() {
-        const newElement = this.createElement()
+        const newElement = this.render()
         if (this._element) {
             this._element.replaceWith(newElement)
         }
@@ -24,7 +24,7 @@ export default abstract class ElementWrap<T extends HTMLElement = HTMLElement> {
 
     public static from(node: HTMLElement): ElementWrap {
         return new (class clz extends this {
-            protected createElement() {
+            protected render() {
                 return node
             }
         })()

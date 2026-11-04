@@ -60,7 +60,7 @@ export class TabbedArtist extends Searchable<Artist> {
         return artist
     }
 
-    createElement(): HTMLElement {
+    render(): HTMLElement {
         let children: JSX.Child = []
         if (this.entity) {
             children = [
@@ -72,7 +72,7 @@ export class TabbedArtist extends Searchable<Artist> {
                 this.entity.name,
             ]
         } else {
-            children = super.createElement()
+            children = super.render()
         }
 
         return (

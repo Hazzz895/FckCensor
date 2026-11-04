@@ -70,7 +70,7 @@ export class ArtistReleaseNode extends ElementWrap implements IGetValue<Insertio
         super()
     }
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         return (
             <ReleaseNode
                 index={this.index}

@@ -26,7 +26,7 @@ class TextField2 extends ElementWrap implements IGetValue<string> {
         }
     }
 
-    protected createElement(): HTMLElement {
+    protected render(): HTMLElement {
         return <div class="EditContentModal_field__rexIL">
                     {this.header ? <div class="_MWOVuZRvUQdXKTMcOPx g3qWNP6xl__7qxNmtrvd _3_Mxw7Si7j2g4kWjlpR EditContentModal_label__Cf3Kp">{this.header}</div> : ''}
                     {this.createInput()}
