@@ -119,3 +119,10 @@ export function openExternalLink(link: string) {
 }
 
 export const unused = (..._: any) => undefined as any;
+
+export function removeItemFromArray<T>(array: T[], target: T) {
+    const index = array.indexOf(target);
+    if (index !== -1) {
+        array.splice(index, 1);
+    }
+}

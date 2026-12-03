@@ -5,7 +5,7 @@ import { getDb, loadLocalDb } from './db-api'
 
 import { Track, Album, OuterArtist, Artist, TrackMST, SpoofableEntity, Release, FckCensorSpoofData, SpoofableType } from '@/types'
 import { debug, log } from '@/utils/logger'
-import { isEmptyObject, cloneEntity, fitArtists } from '@/utils/common'
+import { isEmptyObject, cloneEntity, fitArtists, removeItemFromArray } from '@/utils/common'
 import { AutomaticLocalInsertionsSource, LocalSource } from '@/api/db-api'
 import { ArtistInsertions } from './dto/artist-insertion'
 import ISource, { Source } from './dto/sources/source'
@@ -40,6 +40,12 @@ export class SourcesCollection {
         } else {
             this.nonLocalSources.push(source)
         }
+    }
+
+    public remove(source: ISource) {
+        const targetList = source instanceof LocalSource ? this.localSources : this.nonLocalSources;
+        
+        removeItemFromArray(targetList, source)
     }
 
     public getSource<T extends ISource>(targetClass: Constructor<T>): T | null {
