@@ -5,13 +5,15 @@
   "type": "module",
   "description": "Addon for PulseSync to remove censor from Yandex Music",
   "scripts": {
-    "dev": "node ./scripts/dev-build.mjs",
+    "dev": "node --import tsx ./scripts/dev-build.mjs",
+    "moderation": "tsx dev/moderation/server/cli.ts",
+    "test:moderation": "tsx --test dev/moderation/tests/*.test.mts",
     "build": "node ./node_modules/vite/bin/vite.js build",
     "build:modules": "node ./scripts/module-compile.mjs",
     "format": "oxfmt .",
     "sync": "node ./scripts/sync-addon.mjs",
     "build:sync": "yarn build && yarn sync",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p dev/moderation/server/tsconfig.json"
   },
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -25,9 +27,16 @@
     "@types/node": "26.6.4",
     "@types/react": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
+    "ajv": "^8.21.0",
+    "diff": "^8.0.4",
+    "jsdom": "^26.1.0",
+    "jsonc-parser": "^3.3.1",
+    "music-metadata": "^11.16.1",
     "oxfmt": "0.72.0",
+    "parse5": "^7.2.1",
     "react": "19.3.0",
     "sass-embedded": "^1.105.1",
+    "tsx": "^4.23.16",
     "typescript": "7.0.2",
     "vite": "8.3.4"
   }
