@@ -14,7 +14,7 @@ function getScrim() {
     const pulsesyncAddonMenuItems = document.querySelectorAll('body > [data-floating-ui-portal] div[data-test-id$=_CONTEXT_MENU] > [data-pulsesync-addon-menu-item]');
     debug('pulsesyncAddonMenuItems', pulsesyncAddonMenuItems)
     for (const item of pulsesyncAddonMenuItems) {
-        if (item.querySelector('span')?.textContent.startsWith('Подменить')) {
+        if (item.querySelector('span')?.textContent?.startsWith('Подменить')) {
             return item as HTMLElement;
         }
     }
