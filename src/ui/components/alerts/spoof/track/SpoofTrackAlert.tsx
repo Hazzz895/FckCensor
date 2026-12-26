@@ -7,10 +7,21 @@ import { SpoofAudioField } from './SpoofAudioField'
 import { sources } from '@/api/main-api'
 import { showNotificationWithCover, spoofAllNodesFor } from '@/utils/ui-utils'
 import { ActionButton } from '../../alerts'
+import type { ExternalEditor } from '../base/SpoofAlertBase'
 
 export class SpoofTrackAlert extends SpoofEntityWithArtistsAlert<Track> {
-    public constructor(data: Track, scrim?: HTMLElement, title: string = 'Подмена трека') {
-        super(data, 'track', title, scrim)
+    public constructor(data: Track, scrim?: HTMLElement, title: string = 'Подмена трека', editor?: ExternalEditor) {
+        super(data, 'track', title, scrim, editor)
+    }
+
+    collectDraft() {
+        if (!this.externalEditor) throw Error('Редактор работает с локальной базой')
+        const patch: Partial<Track> = this.getSpoofData() ?? {}
+        const value: unknown = patch.coverUri
+        const cover = value instanceof Blob ? value : undefined
+        if (cover) delete patch.coverUri
+        if (patch.artists) patch.artists = patch.artists.map(({id,name}) => ({id, name}))
+        return {patch, audio: this.spoofAudioField.file, cover}
     }
 
     declare private spoofAudioField: SpoofAudioField

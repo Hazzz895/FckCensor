@@ -194,6 +194,15 @@ export function postProcess(insertions: Map<string, ArtistInsertions>, tracks: M
 }
 
 export default class MainSource extends Source {
+    private preview?: { id: string; source: ISource }
+
+    get previewTrackId() { return this.preview?.id }
+
+    setTrackPreview(preview?: { id: string; source: ISource }) {
+        this.preview = preview
+        sourcesChanged()
+    }
+
     private sourcesCollection = new SourcesCollection()
 
     private fckCensorData: Map<string, FckCensorSpoofData> = new Map()
@@ -223,10 +232,12 @@ export default class MainSource extends Source {
     }
 
     async buildPlayerReplacement(trackId: string): Promise<TrackReplacement | null> {
+        if (this.preview?.id === trackId) return this.preview.source.buildPlayerReplacement(trackId)
         return this.sourcesCollection.firstAsync(source => source.buildPlayerReplacement(trackId))
     }
 
     hasPlayerReplacement(trackId: string): boolean {
+        if (this.preview?.id === trackId) return this.preview.source.hasPlayerReplacement(trackId) === true
         for (const source of this.sourcesCollection.sources) {
             const replacementState = source.hasPlayerReplacement(trackId)
             if (replacementState !== null) {
@@ -291,7 +302,9 @@ export default class MainSource extends Source {
     }
 
     getTrackSpoof(trackId: string): Track | null {
-        const track = this.sourcesCollection.reduceSpoof<Track>({} as Track, source => source.getTrackSpoof(trackId))
+        const track = this.preview?.id === trackId
+            ? { ...this.preview.source.getTrackSpoof(trackId) } as Track
+            : this.sourcesCollection.reduceSpoof<Track>({} as Track, source => source.getTrackSpoof(trackId))
 
         if (this.hasPlayerReplacement(trackId)) {
             track.error = undefined
@@ -310,6 +323,11 @@ export default class MainSource extends Source {
     }
 
     spoofTrack(track: Track): Track | null {
+        if (this.preview?.id === String(track.id)) {
+            const patch = this.getTrackSpoof(this.preview.id)
+            if (patch) Object.assign(track, cloneEntity(patch))
+            return patch
+        }
         const spoof: Track | null = this.internalSpoof(track, this.getTrackSpoof.bind(this), String(track.id), true, 'track') as Track
 
         track.artists?.forEach(this.spoofArtist.bind(this))

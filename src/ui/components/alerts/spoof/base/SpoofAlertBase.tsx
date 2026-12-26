@@ -23,6 +23,13 @@ import { isCustomEntity } from '../custom-entities/custom-entity-id-counter'
 
 export type SpoofRemoveAction = 'remove' | 'cancel' | 'restore'
 
+export interface ExternalEditor {
+    controls: HTMLElement
+    content: HTMLElement
+    audio?: File
+    dispose(): void
+}
+
 export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity> {
     get artist() {
         if (this.type != 'artist') throw new Error('Tried to get artist from non-artist alert')
@@ -66,11 +73,11 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
         this.fields = this.fields.filter(x => x !== field)
     }
 
-    protected constructor(entity: T, type: SpoofableType, alertTitle: string, scrim?: HTMLElement) {
+    protected constructor(entity: T, type: SpoofableType, alertTitle: string, scrim?: HTMLElement, readonly externalEditor?: ExternalEditor) {
         this.realEntity = cloneEntity(entity)
         entity = cloneEntity(entity)
         // SDK reads return original DTOs; editors must show the saved override.
-        const savedData = sources.getSpoof(type, String(entity.id))
+        const savedData = externalEditor ? null : sources.getSpoof(type, String(entity.id))
         if (savedData) Object.assign(entity, cloneEntity(savedData))
         this.entity = entity
         this.scrim = scrim
@@ -89,7 +96,7 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
             (this.type == 'album' && sources.hasAlbumSpoof(this.id)) ||
             (this.type == 'track' && sources.hasTrackSpoof(this.id))
 
-        this.removeAction = this.getSpoofRemoveAction()
+        this.removeAction = externalEditor ? null : this.getSpoofRemoveAction()
 
         const addPropButton = (
             <AddSpoofAlertFieldButton onclick={(ev: MouseEvent) => onAddPropButtonClick(this, ev)}>Добавить поле</AddSpoofAlertFieldButton>
@@ -124,7 +131,7 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
         const coverFieldElement = this.addPropertyField(coverField)
         const childrenNode = this.getChildren()
 
-        const prevSpoof = this.getPrevSpoofedData()
+        const prevSpoof = externalEditor ? null : this.getPrevSpoofedData()
         let customFields = null
         if (prevSpoof) {
             customFields = []
@@ -140,7 +147,7 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
         }
 
         let liteModeTooltip = null
-        if (settings.store.liteMode && shouldShowTutorial(LITE_MODE_WARNING)) {
+        if (!externalEditor && settings.store.liteMode && shouldShowTutorial(LITE_MODE_WARNING)) {
             liteModeTooltip = (
                 <TutorialTooltip id={LITE_MODE_WARNING} class="QhR4J536RmNHBB5bZYwF EditContentModal_field__rexIL">
                     Включен упрощённый режим. Изменения{this.type === 'track' ? ' (кроме аудиопотока) ' : ''} не будут применены на{' '}
@@ -178,10 +185,11 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
                     {customFields}
                     {addPropButton}
                 </details>
+                {externalEditor?.content}
             </div>
         )
 
-        const buttons = (
+        const buttons = externalEditor?.controls ?? (
             <div style="display: flex; justify-content: space-between">
                 <div style="display: flex; gap: 8px">{this.getAdditionalButtons()}</div>
                 <div style="display: flex; gap: 8px">
@@ -192,10 +200,14 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
                 </div>
             </div>
         )
-        this.spoofAlert = createScrimAlert(scrim as JSX.Element, alertTitle, content, () => coverField.dispose(), buttons)
+        this.spoofAlert = createScrimAlert(scrim as JSX.Element, alertTitle, content, () => {
+            coverField.dispose()
+            externalEditor?.dispose()
+        }, buttons)
     }
 
     getOriginalValue(propertyName: string) {
+        if (this.externalEditor) return (this.realEntity as any)[propertyName]
         if (isCustomEntity(Number(this.id))) return undefined
         const originalValues = sources.getFckCensorData(this.type, this.id)?.originalValues
         if (originalValues && propertyName in originalValues) return originalValues[propertyName]
@@ -313,10 +325,14 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
 
     protected async afterSpoofChanged(): Promise<void> {}
 
-    private getSpoofData(): T | null {
+    protected getSpoofData(): T | null {
         let changedData: Partial<T> = {}
         for (const field of this.fields) {
             if (!field.propertyName) continue
+            if (this.externalEditor && field instanceof SpoofAlertCustomPropertyField) {
+                const error = field.getValidationError()
+                if (error) throw Error(error)
+            }
             const prop = field.getValue()
             if (this.shouldIncludeSpoofField(field.propertyName, field.hasDiffs(prop))) {
                 ;(changedData as any)[field.propertyName] = prop

@@ -9,6 +9,29 @@ import { SpoofAlertEntityPropertyField } from '../base/SpoofAlertEntityPropertyF
 import { getAudioMetadata, reloadPlayer } from '@/utils/music'
 import { localSource } from '@/api/db-api'
 
+export async function chooseAudioFile(): Promise<File | undefined> {
+    const extensions = ['.mp3', '.wav', '.ogg', '.flac']
+    if (typeof window.showOpenFilePicker !== 'function') {
+        return new Promise(resolve => {
+            const input = document.createElement('input')
+            input.type = 'file'
+            input.accept = extensions.join(',')
+            input.onchange = () => resolve(input.files?.[0])
+            input.oncancel = () => resolve(undefined)
+            input.click()
+        })
+    }
+    try {
+        const [handle] = await window.showOpenFilePicker({
+            types: [{ description: 'Аудио-файлы', accept: { 'audio/*': extensions } }],
+            multiple: false,
+        })
+        return await handle?.getFile()
+    } catch (e) {
+        if ((e as Error).name !== 'AbortError') throw e
+    }
+}
+
 export class SpoofAudioField extends SpoofAlertEntityPropertyField<number | undefined> {
     private _file?: File
     private _changedValue?: boolean
@@ -32,11 +55,13 @@ export class SpoofAudioField extends SpoofAlertEntityPropertyField<number | unde
     }
 
     private get hasSpoof() {
+        if (this.alert.externalEditor) return !!this._file
         return !!(this._changedValue !== undefined ? this._changedValue : sources.hasPlayerReplacement(this.alert.id))
     }
 
     constructor(alert: SpoofTrackAlert) {
         super(alert, 'durationMs', alert.entity.durationMs)
+        if (alert.externalEditor?.audio) this.file = alert.externalEditor.audio
     }
 
     protected render(): HTMLElement {
@@ -49,13 +74,21 @@ export class SpoofAudioField extends SpoofAlertEntityPropertyField<number | unde
                     {this.hasSpoof ? 'Удалить подмену аудио' : 'Подменить аудио'}
                 </ActionButton>
                 <div style="text-align: center">
-                    <span>{this.hasSpoof ? 'Аудио подменено' : 'Аудио не подменивается.'}</span>
+                    <span style="overflow-wrap: anywhere">
+                        {this.alert.externalEditor && this.file ? this.file.name : this.hasSpoof ? 'Аудио подменено' : 'Аудио не подменивается.'}
+                    </span>
                 </div>
             </div>
         )
     }
 
     private async onReplaceButtonClick(ev: MouseEvent) {
+        if (this.alert.externalEditor) {
+            if (!this.file) return this.openFilePicker()
+            this.file = undefined
+            this.reRenderElement()
+            return
+        }
         if (this._file) {
             this.file = undefined
             this.reRenderElement()
@@ -90,30 +123,18 @@ export class SpoofAudioField extends SpoofAlertEntityPropertyField<number | unde
         await reloadPlayer(this.alert.id)
     }
 
-    private openFilePicker() {
-        window
-            .showOpenFilePicker({
-                types: [
-                    {
-                        description: 'Аудио-файлы',
-                        accept: { 'audio/*': ['.mp3', '.wav', '.ogg', '.flac'] },
-                    },
-                ],
-                multiple: false,
-            })
-            .then(async fileHandles => {
-                const fileHandle = fileHandles[0]
-                const file = await fileHandle.getFile()
-                if (!file.type.startsWith('audio/')) {
-                    return
-                }
-
-                this.file = file
-                this.reRenderElement()
-                this.durationMs = (await getAudioMetadata(file)).duration * 1000
-                log('Added track ' + this.alert.entity.id + ' to local tracks')
-            })
-            .catch(e => error(e))
+    private async openFilePicker() {
+        try {
+            const file = await chooseAudioFile()
+            if (!file || (!file.type.startsWith('audio/') && !this.alert.externalEditor)) return
+            this.file = file
+            this.reRenderElement()
+            if (this.alert.externalEditor) return
+            this.durationMs = (await getAudioMetadata(file)).duration * 1000
+            log('Added track ' + this.alert.entity.id + ' to local tracks')
+        } catch (e) {
+            error(e)
+        }
     }
 
     getValue() {
@@ -121,6 +142,7 @@ export class SpoofAudioField extends SpoofAlertEntityPropertyField<number | unde
     }
 
     hasDiffs(prop: any): boolean {
+        if (this.alert.externalEditor) return false
         return this.hasSpoof
     }
 }

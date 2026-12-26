@@ -102,7 +102,8 @@ export async function syncMetadata(api: AddonApi, current: () => boolean) {
     const payload: any = emptyMetadata()
     let count = 0,
         bytes = 0
-    if (!settings.store.liteMode) {
+    const preview = sources.previewTrackId
+    if (!settings.store.liteMode || preview) {
         const groups = [
             ['track', 'tracks'],
             ['album', 'albums'],
@@ -110,6 +111,7 @@ export async function syncMetadata(api: AddonApi, current: () => boolean) {
         ] as const
         const candidates = groups.flatMap(([type, group]) => [...observed[type]].reverse().map(id => ({ type, group, id })))
         for (const { type, group, id } of candidates) {
+            if (settings.store.liteMode && !(type === 'track' && id === preview)) continue
             if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) continue
             const original = baselines[type].get(id)
             let inherited = {}

@@ -10,7 +10,7 @@ import { localSource } from '@/api/db-api'
 export class SpoofAlertCoverField extends SpoofAlertEntityPropertyField {
     public constructor(alert: SpoofAlertBase) {
         super(alert, 'coverUri')
-        this.ready = localSource
+        this.ready = alert.externalEditor ? Promise.resolve() : localSource
             .getCustomCover(this.alert.type, this.alert.id)
             .then(cover => {
                 if (cover && !this.disposed && !this.file) {

@@ -17,6 +17,7 @@ export function AddButton({ ...props }: JSX.HTMLAttributes) {
 }
 
 export class SpoofAlertArtistsField extends SpoofAlertEntityPropertyField<Artist[]> {
+    get remoteOnly() { return !!this.alert.externalEditor }
     public constructor(alert: SpoofAlertBase) {
         super(alert, 'artists')
         this.artists = alert.release.artists!

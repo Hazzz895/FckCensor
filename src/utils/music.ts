@@ -96,17 +96,18 @@ export async function getArtist(artistId: TrackId): Promise<Artist> {
 export function getAudioMetadata(audioFile: File): Promise<HTMLAudioElement> {
     return new Promise((resolve, reject) => {
         const url = URL.createObjectURL(audioFile)
-        const audio = new Audio(url)
-        audio
+        const audio = new Audio()
+        audio.preload = 'metadata'
         audio.addEventListener('loadedmetadata', () => {
             URL.revokeObjectURL(url)
             resolve(audio)
         })
 
-        audio.addEventListener('error', err => {
+        audio.addEventListener('error', () => {
             URL.revokeObjectURL(url)
-            reject(new Error(`Failed to read audio meta. ${err.error}`))
+            reject(new Error(audio.error?.message || 'Не удалось прочитать аудиофайл'))
         })
+        audio.src = url
     })
 }
 

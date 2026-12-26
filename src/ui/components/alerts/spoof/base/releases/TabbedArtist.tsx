@@ -43,6 +43,7 @@ export class TabbedArtist extends Searchable<Artist> {
     }
 
     protected getAdditionalSearchResults(query: string): Artist[] {
+        if (this.field.remoteOnly) return []
         const normalizedQuery = normalizeArtistName(query)
         return getLocalArtists().filter(artist => normalizeArtistName(artist.name).includes(normalizedQuery))
     }
@@ -52,6 +53,7 @@ export class TabbedArtist extends Searchable<Artist> {
     }
 
     private resolveFromText(name: string): Artist {
+        if (this.field.remoteOnly) return this.entity = { id: '', name }
         const existing = this.field.findLocalArtistByName(name, this)
         const artist: Artist = existing
             ? { id: String(existing.id), name: existing.name }
