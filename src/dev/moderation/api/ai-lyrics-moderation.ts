@@ -192,10 +192,14 @@ const SCHEMA = {
     additionalProperties: false,
 }
 
-const groqClient = new Groq({ apiKey: import.meta.env.VITE_GROQ_TOKEN, dangerouslyAllowBrowser: true, fetch: net.fetch })
+let groqClient: Groq | undefined
+
+function getGroqClient() {
+    return (groqClient ??= new Groq({ apiKey: import.meta.env.VITE_GROQ_TOKEN, dangerouslyAllowBrowser: true, fetch: net.fetch }))
+}
 
 export async function generateCensoredLyricsFragments(text: string): Promise<CensoredFragment[]> {
-    const response = await groqClient.chat.completions.create({
+    const response = await getGroqClient().chat.completions.create({
         messages: [
             {
                 role: 'system',

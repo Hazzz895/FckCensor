@@ -5,6 +5,8 @@ import { createAlbumSpoofAlertFor, createArtistSpoofAlertFor, createTrackSpoofAl
 import type { Album } from '@/types'
 import type { TrackMenuItem, AlbumMenuItem } from '@pulsesync/addon-sdk'
 import { getTracks, getAlbumTracks, getArtist } from '@/utils/music'
+import { IS_MODERATION_BUILD } from '../../../build-info'
+import { prepareModerationOptions } from '@/dev/moderation/options'
 
 async function editTrack(id: string) {
     const [track] = await getTracks(id)
@@ -49,6 +51,10 @@ export function prepareOptions() {
         if (nextItem) nextItem.before(option)
         else artistOptionsMenu.appendChild(option)
     }, 'artist')
+
+    if (IS_MODERATION_BUILD) {
+        prepareModerationOptions()
+    }
 }
 
 function listenAddOptionsMenu(listener: (el: HTMLElement) => void, type: 'artist' | 'track' | 'album') {

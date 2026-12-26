@@ -13,7 +13,9 @@ const rootDir = process.argv[2] ? path.resolve(process.argv[2]) : scriptRoot
 const configPath = path.join(rootDir, 'addon.config.mjs')
 const buildRoot = path.join(rootDir, '.pulsesync-dev')
 const viteBin = path.join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js')
-const ignored = new Set(['node_modules', '.git', '.pulsesync-dev', 'dist', 'target'])
+const ignored = new Set(['node_modules', '.git', '.data', '.pulsesync-dev', 'dist', 'target'])
+const {startModeration} = await import('../dev/moderation/server/main.ts')
+const stopModeration = await startModeration(rootDir)
 const modules = createModuleBuilder(rootDir)
 let child
 let stopping = false
@@ -108,7 +110,9 @@ async function tick() {
 console.log('Разработка аддона: успешные сборки автоматически доставляются в клиент. Ctrl+C — выход.')
 const timer = setInterval(() => void tick(), 500)
 function stop() {
+    if (stopping) return
     stopping = true
+    void stopModeration?.()
     clearInterval(timer)
     modules.stop()
     child?.kill()

@@ -1,4 +1,3 @@
-import { debug } from '@/utils/logger'
 import { toggleModMenu } from './mod-menu'
 import { IS_MODERATION_BUILD } from '@/../build-info'
 
@@ -9,6 +8,10 @@ export function isModerationMode() {
 }
 
 export function setIsModerationMode(value: boolean) {
-    toggleModMenu(value)
+    if (!IS_MODERATION_BUILD || value === moderationMode) return
     moderationMode = value
+    toggleModMenu(value, () => setIsModerationMode(false))
+    document.querySelectorAll('[data-test-id="MODERATION_MODE"]').forEach(button => {
+        button.textContent = (value ? 'Выключить' : 'Включить') + ' режим модерации'
+    })
 }

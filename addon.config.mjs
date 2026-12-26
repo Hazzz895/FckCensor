@@ -1,4 +1,4 @@
-import { IS_DEVELOPMENT_BUILD, SECRET_GROQ_TOKEN } from "./build-info.js"
+import { IS_DEVELOPMENT_BUILD } from "./build-info.js"
 
 const addonConfig = {
     id: 'dbcc49253774bd2d29f760e1',
@@ -37,10 +37,6 @@ if (addonConfig.beta) {
         addonConfig.name += `.${addonConfig.beta}`
     }
     addonConfig.name += ']'
-}
-
-if (SECRET_GROQ_TOKEN) {
-    addonConfig.allowedUrls.push('https://api.groq.com/openai/v1')
 }
 
 if (IS_DEVELOPMENT_BUILD) {

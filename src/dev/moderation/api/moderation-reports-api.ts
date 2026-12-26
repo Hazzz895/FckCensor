@@ -1,35 +1,76 @@
 import { net } from '@pulsesync/addon-sdk'
+import type { ReportGroup, Repository, Review, RemoteList, Draft, Track, Candidate, Catalog } from '../../../../dev/moderation/types'
 
-import { SECRET_SUPABASE_TOKEN } from '@/../build-info'
-
-const BASE_URL = 'https://pzomqvgckpgkshxhpite.supabase.co/rest/v1'
-
-function request(table: string, query: string) {
-    if (!SECRET_SUPABASE_TOKEN) throw new Error('SECRET_SUPABASE_TOKEN is not defined')
-
-    return net.fetch(`${BASE_URL}/${table}?${query}`, {
-        headers: {
-            apiKey: SECRET_SUPABASE_TOKEN,
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${SECRET_SUPABASE_TOKEN}`,
-        },
-    })
-}
-
-export interface Report {
-    id: string
-    created_at: string
-    track_id: number
-    replaced: boolean
-    type: string
-}
-
-export async function getReports(): Promise<Report[]> {
-    const response = await request('reported_tracks', 'select=*&limit=10000')
-    if (!response.ok) {
-        throw new Error(`Failed to fetch reports: ${response.status} ${response.statusText}`)
+export class ModerationApi {
+    private lifetime = new AbortController()
+    stop() {
+        this.lifetime.abort()
     }
-
-    const json = (await response.json()) as Report[]
-    return json
+    private async request<T>(path: string, body?: object, binary = false): Promise<T> {
+        const multipart = body instanceof FormData
+        const response = await net
+            .fetch(__MODERATION_URL__ + path, {
+                method: body ? 'POST' : 'GET',
+                headers: {
+                    Authorization: 'Bearer ' + __MODERATION_SESSION__,
+                    ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
+                },
+                body: multipart ? body : JSON.stringify(body),
+                signal: this.lifetime.signal,
+                redirect: 'error',
+                timeoutMs: 120000,
+            })
+            .catch((e: unknown) => {
+                if (this.lifetime.signal.aborted) throw e
+                throw Error('Нет связи с сервером модерации. Проверьте запуск yarn dev и обновите очередь.')
+            })
+        if (!response.ok) {
+            const error = (await response.json().catch(() => ({}))) as { error?: string }
+            throw Error(error.error ?? 'Сервер модерации · HTTP ' + response.status)
+        }
+        return binary ? ((await response.blob()) as T) : ((await response.json()) as T)
+    }
+    health() {
+        return this.request('/health')
+    }
+    reports() {
+        return this.request<ReportGroup[]>('/reports')
+    }
+    candidates(source: Catalog, query: string) {
+        return this.request<Candidate[]>('/candidates', { source, query })
+    }
+    cachedTracks(ids: string[]) {
+        return this.request<Track[]>('/track-cache/read', ids)
+    }
+    saveTracks(tracks: Track[], final = true) {
+        return this.request('/track-cache/write', { tracks, final })
+    }
+    remote() {
+        return this.request<RemoteList>('/remote-list')
+    }
+    git() {
+        return this.request<Repository>('/git/status')
+    }
+    diff(hash: string) {
+        return this.request<{ diff: string }>('/git/diff/' + hash)
+    }
+    push({ base, head, upstream }: Repository) {
+        return this.request('/git/push', { base, head, upstream })
+    }
+    reject(id: string) {
+        return this.request('/reports/' + id + '/reject', {})
+    }
+    media(id: string, kind: 'audio' | 'cover') {
+        return this.request<Blob>('/tracks/' + id + '/' + kind, undefined, true)
+    }
+    review(id: string, draft: Draft, audio?: File, cover?: Blob) {
+        const form = new FormData()
+        form.append('draft', JSON.stringify(draft))
+        if (audio) form.append('audio', audio)
+        if (cover) form.append('cover', cover)
+        return this.request<Review>('/tracks/' + id + '/preview', form)
+    }
+    accept({ id, revision }: Review) {
+        return this.request('/tracks/' + id + '/accept', { revision })
+    }
 }
