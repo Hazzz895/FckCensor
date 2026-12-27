@@ -8,7 +8,11 @@ function text(node: Node): string {
     return 'childNodes' in node ? node.childNodes.map(text).join('') : ''
 }
 
-function hitmosTrackUrl(raw: string, base = 'https://rus.hitmos.fm') {
+export const HITMOS_TOP_LEVEL_BASE_URI = `hitmoxx.net`
+export const HITMOS_TOP_LEVEL_URI = `https://${HITMOS_TOP_LEVEL_BASE_URI}`
+export const HITMOS_URI = `https://rus.${HITMOS_TOP_LEVEL_BASE_URI}`
+
+function hitmosTrackUrl(raw: string, base = HITMOS_URI) {
     try {
         const url = new URL(raw, base)
         if (
@@ -22,7 +26,7 @@ function hitmosTrackUrl(raw: string, base = 'https://rus.hitmos.fm') {
         )
             return undefined
         const match = /^\/song\/(\d+)\/?$/.exec(url.pathname)
-        return match ? `https://rus.hitmos.fm/song/${match[1]}` : undefined
+        return match ? `${HITMOS_URI}/song/${match[1]}` : undefined
     } catch {
         return undefined
     }
@@ -117,7 +121,7 @@ function matches(query: string, rows: Candidate[]) {
 async function lookup(source: Catalog, query: string, request: typeof fetch) {
     const term = encodeURIComponent(query)
     const urls = {
-        Хитмос: 'https://hitmos.fm/search?q=' + term,
+        Хитмос: `${HITMOS_TOP_LEVEL_URI}/search?q=` + term,
         Deezer: 'https://api.deezer.com/search/track?limit=25&q=' + term,
         iTunes: 'https://itunes.apple.com/search?entity=song&limit=25&term=' + term,
     }
@@ -130,8 +134,8 @@ async function lookup(source: Catalog, query: string, request: typeof fetch) {
     if (source === 'Хитмос' && response.status >= 300 && response.status < 400) {
         const next = new URL(response.headers.get('location') ?? '', urls[source])
         await response.body?.cancel()
-        if (next.origin !== 'https://rus.hitmos.fm' || next.pathname !== '/search') throw Error('Неизвестное перенаправление')
-        response = await request('https://rus.hitmos.fm/search?q=' + term, options)
+        if (next.origin !== HITMOS_URI || next.pathname !== '/search') throw Error('Неизвестное перенаправление')
+        response = await request(`${HITMOS_URI}/search?q=` + term, options)
     }
     const type = response.headers.get('content-type')?.split(';')[0]
     if (
@@ -184,7 +188,7 @@ function publicHitmosAudioUrl(raw: string, base: string) {
         const url = new URL(raw, base)
         if (
             url.protocol !== 'https:' ||
-            (url.hostname !== 'hitmos.fm' && !url.hostname.endsWith('.hitmos.fm')) ||
+            (url.hostname !== HITMOS_TOP_LEVEL_BASE_URI && !url.hostname.endsWith(`.${HITMOS_TOP_LEVEL_BASE_URI}`)) ||
             url.username ||
             url.password ||
             (url.port && url.port !== '443') ||
