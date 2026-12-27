@@ -8,8 +8,12 @@ import type { Track, RemoteList, Review } from '../../../dev/moderation/types'
 import type { ModerationApi } from './api/moderation-reports-api'
 
 export type Mode = 'original' | 'remote' | 'draft'
-export type Prepared = { review: Review; audio?: File; cover?: Blob }
-type PreviewInput = Omit<Prepared, 'review'> & { review: Pick<Review, 'patch' | 'audio'> }
+export type Prepared = { review: Review; audio?: File; cover?: Blob; audioUrl?: string; audioDurationMs?: number }
+type PreviewInput = Omit<Prepared, 'review'> & {
+    review: Pick<Review, 'patch' | 'audio'>
+    audioUrl?: string
+    audioDurationMs?: number
+}
 export class TrackPreview {
     private urls: string[] = []
     private version = 0
@@ -31,6 +35,7 @@ export class TrackPreview {
             if (!prepared) throw Error('Сначала подготовьте подмену')
             audio = prepared.audio
             cover = prepared.cover
+            remoteUrl = prepared.audioUrl
         }
         if (revision !== this.version) return
         const old = this.urls
@@ -42,7 +47,10 @@ export class TrackPreview {
         }
         const patch = { ...(mode === 'draft' ? prepared?.review.patch : remote?.getTrackSpoof(id)) }
         if (cover) patch.coverUri = patch.ogImage = url(cover)
-        if (mode === 'draft' && prepared?.review.audio) patch.durationMs = prepared.review.audio.durationMs
+        if (mode === 'draft') {
+            const durationMs = prepared?.review.audio?.durationMs ?? prepared?.audioDurationMs
+            if (durationMs) patch.durationMs = durationMs
+        }
         const stream = audio ? url(audio) : remoteUrl
         const source = new RemoteSource(
             new MinifiedRemoteSource({

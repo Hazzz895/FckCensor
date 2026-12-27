@@ -5,8 +5,48 @@ import { getResourceReads } from '@/sdk/resources'
 import { isCustomEntity } from '@/ui/components/alerts/spoof/custom-entities/custom-entity-id-counter'
 import { includedTracks, type RemoteList, type Repository, type Track, type Review } from '../../../dev/moderation/types'
 import { ModerationApi } from './api/moderation-reports-api'
+import { makeAiTrackInput } from './api/ai-lyrics-moderation'
 import { TrackPreview, type Mode } from './preview'
 import { defaults, filterRows, parseTrack, type Row } from './queue'
+import type { AiSettings, AiTrackInput, AiTrackResult } from '../../../dev/moderation/types'
+import { formatAiTime, resolveAiPosition, type AiPosition } from './ai-position'
+import { refreshCensorshipMarkers, type CensorshipMarker } from '@/hooks/ui/censorship-markers'
+
+const AI_SETTINGS_KEY = 'FckCensor.moderation.ai-settings.v1'
+const AI_CACHE_KEY = 'FckCensor.moderation.ai-cache.v1'
+const defaultAiSettings: AiSettings = { auto: true, thinkingEnabled: true, thinkingLevel: 'medium', batchSize: 3 }
+
+interface CachedAiResult {
+    fingerprint: string
+    result: AiTrackResult
+}
+
+function readStorage<T>(key: string, fallback: T): T {
+    try {
+        const value = typeof localStorage === 'undefined' ? null : localStorage.getItem(key)
+        return value ? (JSON.parse(value) as T) : fallback
+    } catch {
+        return fallback
+    }
+}
+
+function writeStorage(key: string, value: unknown) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value))
+    } catch {
+        // Local storage can be disabled by the host. The in-memory state remains usable.
+    }
+}
+
+function fingerprint(input: AiTrackInput, settings: AiSettings) {
+    const text = JSON.stringify([input.id, input.title, input.artists, input.lyrics, settings.thinkingEnabled, settings.thinkingLevel])
+    let hash = 2166136261
+    for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i)
+        hash = Math.imul(hash, 16777619)
+    }
+    return (hash >>> 0).toString(16)
+}
 
 export class Moderation {
     readonly api = new ModerationApi()
@@ -19,16 +59,210 @@ export class Moderation {
     accepted = new Set<string>()
     repo?: Repository
     gitError = ''
+    aiSettings: AiSettings = { ...defaultAiSettings }
+    aiResults = new Map<string, AiTrackResult>()
+    private aiInputs = new Map<string, AiTrackInput>()
+    aiBusy = false
+    aiProgress = ''
+    aiError = ''
     message = ''
     progress = ''
     private generation = 0
+    private aiAutoStarted = new Set<string>()
+    private aiAutoPending?: Row
+    private aiCache = new Map<string, CachedAiResult>()
     error = ''
     connected = false
     busy = false
     stopped = false
     changed = () => {}
+    constructor() {
+        const settings = readStorage<Partial<AiSettings>>(AI_SETTINGS_KEY, {})
+        this.aiSettings = {
+            auto: settings.auto ?? defaultAiSettings.auto,
+            thinkingEnabled: settings.thinkingEnabled ?? defaultAiSettings.thinkingEnabled,
+            thinkingLevel: settings.thinkingLevel === 'low' || settings.thinkingLevel === 'high' ? settings.thinkingLevel : defaultAiSettings.thinkingLevel,
+            batchSize: Math.min(10, Math.max(1, Number(settings.batchSize) || defaultAiSettings.batchSize)),
+        }
+        const cache = readStorage<Record<string, CachedAiResult>>(AI_CACHE_KEY, {})
+        this.aiCache = new Map(Object.entries(cache).slice(-200))
+    }
     get visible() {
         return filterRows(this.rows, this.filters)
+    }
+    getAiResult(id: string) {
+        return this.aiResults.get(id)
+    }
+    setAiSettings(patch: Partial<AiSettings>) {
+        this.aiSettings = {
+            ...this.aiSettings,
+            ...patch,
+            batchSize: Math.min(10, Math.max(1, Number(patch.batchSize ?? this.aiSettings.batchSize) || 3)),
+        }
+        writeStorage(AI_SETTINGS_KEY, this.aiSettings)
+        this.changed()
+    }
+    private persistAiCache() {
+        writeStorage(AI_CACHE_KEY, Object.fromEntries([...this.aiCache.entries()].slice(-200)))
+    }
+    private setAiResult(result: AiTrackResult) {
+        this.aiResults.set(result.id, result)
+        refreshCensorshipMarkers()
+    }
+
+    private durationMs(row: Row) {
+        if (row.track?.durationMs && row.track.durationMs > 0) return row.track.durationMs
+        return undefined
+    }
+
+    getAiFragmentPosition(row: Row, fragment: AiTrackResult['dangerousFragments'][number]): AiPosition | undefined {
+        return resolveAiPosition(fragment, this.aiInputs.get(row.id)?.lyrics, this.durationMs(row))
+    }
+
+    getCensorshipMarkers(currentId: string): CensorshipMarker[] {
+        if (!currentId) return []
+        const row = this.rows.find(item => item.id === currentId)
+        const result = this.aiResults.get(currentId)
+        const durationMs = row ? this.durationMs(row) : undefined
+        if (!row || result?.status !== 'analyzed' || !durationMs) return []
+        const duration = durationMs / 1000
+        return result.dangerousFragments.flatMap(fragment => {
+            const position = this.getAiFragmentPosition(row, fragment)
+            if (!position) return []
+            const seconds = Math.min(duration, Math.max(0, position.seconds))
+            return [
+                {
+                    ratio: seconds / duration,
+                    approximate: position.approximate,
+                    label: `${position.approximate ? 'Примерно ' : ''}${formatAiTime(seconds)} · ${fragment.category}`,
+                    onClick: () => this.seekToAiFragment(row, fragment),
+                },
+            ]
+        })
+    }
+
+    async seekToAiFragment(row: Row, fragment: AiTrackResult['dangerousFragments'][number]) {
+        const api = getSdkApi()
+        if (!api) throw Error('Плеер PulseSync недоступен')
+        let durationMs = this.durationMs(row)
+        const currentTrack = await api.client.getCurrentTrack()
+        const currentId = String(currentTrack?.id ?? '').split(':')[0]
+        if (!durationMs && currentId === row.id) {
+            const duration = await api.client.getDuration()
+            if (Number.isFinite(duration) && duration && duration > 0) durationMs = duration > 10000 ? duration : duration * 1000
+        }
+        const position = resolveAiPosition(fragment, this.aiInputs.get(row.id)?.lyrics, durationMs)
+        if (!durationMs || !position) throw Error('Для этого фрагмента не удалось определить позицию')
+        if (currentId !== row.id) {
+            api.client.playTrackById(row.id)
+            await new Promise(resolve => window.setTimeout(resolve, 350))
+        }
+        const duration = durationMs / 1000
+        const seconds = Math.min(duration, Math.max(0, position.seconds))
+        api.client.setProgress(seconds - 2)
+        this.message = `Переход к ${position.approximate ? '~' : ''}${formatAiTime(seconds)}`
+        refreshCensorshipMarkers()
+        this.changed()
+    }
+    private requestAutoAnalysis(row: Row) {
+        if (this.aiAutoStarted.has(row.id)) return
+        if (this.aiBusy) {
+            this.aiAutoPending = row
+            return
+        }
+        this.aiAutoStarted.add(row.id)
+        void this.analyzeRows([row], true)
+    }
+    private selectAiRows(count: number) {
+        const rows = this.visible
+        const selected = this.selected
+        if (!selected) return rows.slice(0, count)
+        const index = rows.findIndex(row => row.id === selected.id)
+        if (index < 0) return [selected, ...rows.filter(row => row.id !== selected.id)].slice(0, count)
+        return rows.slice(index, index + count)
+    }
+    async analyzeCurrent() {
+        const row = this.selected ?? this.visible[0]
+        if (!row) throw Error('В очереди нет треков для анализа')
+        await this.analyzeRows([row])
+    }
+    async analyzeBatch() {
+        const rows = this.selectAiRows(this.aiSettings.batchSize)
+        if (!rows.length) throw Error('В очереди нет треков для анализа')
+        await this.analyzeRows(rows)
+    }
+    private async analyzeRows(rows: Row[], automatic = false) {
+        if (this.stopped || this.aiBusy) return
+        this.aiBusy = true
+        this.aiError = ''
+        this.aiProgress = 'Получение текстов…'
+        this.changed()
+        try {
+            const inputs = await Promise.all(
+                rows.map(async row => {
+                    if (!row.track) return { row, input: undefined }
+                    return { row, input: await makeAiTrackInput(row.track) }
+                }),
+            )
+            const pending: Array<{ row: Row; input: AiTrackInput; fingerprint: string }> = []
+            for (const { row, input } of inputs) {
+                if (!input) {
+                    this.setAiResult({ id: row.id, status: 'analysis_unavailable', dangerousFragments: [], error: 'Нет карточки трека' })
+                    continue
+                }
+                this.aiInputs.set(row.id, input)
+                const key = fingerprint(input, this.aiSettings)
+                const cached = this.aiCache.get(row.id)
+                if (cached?.fingerprint === key && cached.result.status === 'analyzed') this.setAiResult(cached.result)
+                else if (!input.lyrics?.trim()) this.setAiResult({ id: row.id, status: 'lyrics_unavailable', dangerousFragments: [] })
+                else pending.push({ row, input, fingerprint: key })
+            }
+            this.aiProgress = pending.length ? 'Анализ · 0 / ' + pending.length : ''
+            this.changed()
+            let remaining = pending
+            for (let attempt = 0; remaining.length && attempt < 2; attempt++) {
+                const response = await this.api.aiLyrics({
+                    tracks: remaining.map(item => item.input),
+                    thinking: { enabled: this.aiSettings.thinkingEnabled, level: this.aiSettings.thinkingLevel },
+                })
+                const byId = new Map(response.results.map(result => [result.id, result]))
+                const retry: typeof remaining = []
+                for (const item of remaining) {
+                    const result = byId.get(item.row.id)
+                    if (!result) {
+                        retry.push(item)
+                        continue
+                    }
+                    this.setAiResult(result)
+                    if (result.status === 'analyzed') this.aiCache.set(item.row.id, { fingerprint: item.fingerprint, result })
+                    if (result.status === 'analysis_unavailable' && !result.error) retry.push(item)
+                }
+                this.persistAiCache()
+                remaining = retry
+                this.aiProgress = remaining.length ? `Повтор анализа · ${attempt + 1}` : ''
+                this.changed()
+            }
+            if (remaining.length) {
+                for (const item of remaining) {
+                    const result = { id: item.row.id, status: 'analysis_unavailable' as const, dangerousFragments: [], error: 'Gemini не вернул результат для трека' }
+                    this.setAiResult(result)
+                    this.aiCache.delete(item.row.id)
+                }
+                this.persistAiCache()
+            }
+            this.aiProgress = ''
+        } catch (e) {
+            this.aiError = e instanceof Error ? e.message : String(e)
+        } finally {
+            this.aiBusy = false
+            if (!automatic || !this.stopped) this.changed()
+            const pending = this.aiAutoPending
+            this.aiAutoPending = undefined
+            if (pending && !this.stopped && this.aiSettings.auto && !this.aiAutoStarted.has(pending.id)) {
+                this.aiAutoStarted.add(pending.id)
+                void this.analyzeRows([pending], true)
+            }
+        }
     }
     async run(job: () => Promise<void>) {
         if (this.busy || this.stopped) return
@@ -171,6 +405,7 @@ export class Moderation {
         if (!row.track) throw Error('Трек недоступен. Его можно пропустить или отклонить.')
         if (String(row.track.id) !== row.id) row.track = { ...row.track, id: row.id }
         if (!this.stopped) await this.preview.show(row.track, mode, this.remote)
+        if (!this.stopped && this.aiSettings.auto) this.requestAutoAnalysis(row)
     }
     async advance(row: Row, remove: boolean) {
         const rows = this.visible

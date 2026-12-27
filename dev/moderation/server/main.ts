@@ -7,6 +7,7 @@ import { once } from 'node:events'
 import { loadEnv } from 'vite'
 import { moderationServer } from './http.ts'
 import { Reports } from './reports.ts'
+import { GeminiLyricsModeration, parseGeminiKeys } from './ai.ts'
 
 export function dataRoot(root: string) {
     return path.join(root, '.data')
@@ -23,7 +24,9 @@ export async function startModeration(root: string, required = false) {
     if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === 2007) throw Error('Проверьте MODERATION_PORT')
     const session = randomBytes(32).toString('hex')
     const file = path.join(root, '.pulsesync-dev', 'moderation-session.json')
-    const server = await moderationServer(dir, session, new Reports(token))
+    const keys = parseGeminiKeys(env.GEMINI_API_KEYS)
+    const ai = new GeminiLyricsModeration(keys, env.GEMINI_MODEL || 'gemini-helium')
+    const server = await moderationServer(dir, session, new Reports(token), ai)
     try {
         server.listen(port, '127.0.0.1')
         await once(server, 'listening')

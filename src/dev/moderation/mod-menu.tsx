@@ -7,6 +7,8 @@ import { WindowManager } from './windows/WindowManager'
 import { reportsWindow } from './windows/ReportsWindow'
 import { changesWindow } from './windows/ChangesWindow'
 import { audioWindow, type AudioChoice } from './windows/AudioWindow'
+import { lyricsWindow } from './windows/LyricsWindow'
+import { setCensorshipMarkerProvider } from '@/hooks/ui/censorship-markers'
 import styles from './moderation.module.scss'
 
 let stop: (() => void) | undefined
@@ -15,6 +17,7 @@ export function toggleModMenu(value: boolean, disable: () => void) {
     stop = undefined
     if (!value) return
     const store = new Moderation()
+    const stopMarkers = setCensorshipMarkerProvider(trackId => store.getCensorshipMarkers(trackId))
     let active: HTMLElement | undefined
     let windows: WindowManager | undefined
     let close: (() => void) | undefined
@@ -30,6 +33,7 @@ export function toggleModMenu(value: boolean, disable: () => void) {
         )
     }
     const audio = audioWindow(store, edit)
+    const lyrics = lyricsWindow(store)
     function detach() {
         windows?.dispose()
         windows = undefined
@@ -46,7 +50,7 @@ export function toggleModMenu(value: boolean, disable: () => void) {
         const message = <span role="status" />
         manager.tools.append(<strong>Модерация</strong>)
         manager.add('queue', 'Сообщения', reports.element, (w, h) => [16, 62, Math.min(465, Math.max(345, w * 0.36)), Math.max(310, h - 180)])
-        manager.add('lyrics', 'Текст', <div class={styles.empty}>ИИ-анализ текста пока недоступен</div>, w => [w - 378, 62, 362, 88])
+        manager.add('lyrics', 'Текст', lyrics.element, (w, h) => [w - 378, 62, 362, Math.max(220, Math.min(430, h - 300))])
         const audioHeight = (h: number) => Math.max(225, Math.round((h - 280) * 0.58))
         manager.add('audio', 'Аудио', audio.element, (w, h) => [w - 378, 162, 362, audioHeight(h)])
         manager.add('changes', 'Изменения', changes.element, (w, h) => [w - 378, 174 + audioHeight(h), 362, Math.max(155, h - 280 - audioHeight(h))])
@@ -63,6 +67,7 @@ export function toggleModMenu(value: boolean, disable: () => void) {
                 store.error || store.message || (store.busy ? 'Подождите…' : store.progress || (store.connected ? 'Подключено' : 'Нет соединения'))
             message.title = message.textContent
             reports.render()
+            lyrics.render()
             audio.render()
             changes.render()
         }
@@ -79,6 +84,7 @@ export function toggleModMenu(value: boolean, disable: () => void) {
         unlistenAddNodes(add)
         unlistenRemovedNodes(remove)
         store.dispose()
+        stopMarkers()
         audio.dispose()
         close?.()
         detach()

@@ -8,16 +8,71 @@ import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { moderationServer } from '../server/http.ts'
 import { openTrackCache } from '../server/track-cache.ts'
-import { candidateSearch } from '../server/candidates.ts'
+import { candidateSearch, downloadHitmosCandidate, resolveHitmosAudioUrl } from '../server/candidates.ts'
 import { Reports } from '../server/reports.ts'
 import { audioEntry, makeList } from '../server/list.ts'
 import { DataGit } from '../server/git.ts'
 import { dataRoot } from '../server/main.ts'
+import { GeminiLyricsModeration, parseGeminiKeys } from '../server/ai.ts'
 import { filterRows, parseTrack, defaults } from '../../../src/dev/moderation/queue.ts'
+import { estimateAiTimestamp, formatAiTime, parseAiTimestamp, resolveAiPosition } from '../../../src/dev/moderation/ai-position.ts'
+
+test('Gemini-модерация ротирует ключи и возвращает статусы треков без текста', async () => {
+    assert.deepEqual(parseGeminiKeys(' first, second\nfirst '), ['first', 'second'])
+    const keys: string[] = []
+    let payload: any
+    const ai = new GeminiLyricsModeration(['first', 'second'], 'gemini-helium', async (url: string | URL | Request, init?: RequestInit) => {
+        void url
+        keys.push(String(new Headers(init?.headers).get('x-goog-api-key')))
+        payload = JSON.parse(String(init?.body))
+        if (keys.length === 1) return new Response(JSON.stringify({ error: { message: 'HTTP 429 rate limit' } }), { status: 429 })
+        return Response.json({
+            candidates: [
+                {
+                    content: {
+                        parts: [
+                            {
+                                text: JSON.stringify({
+                                    tracks: [{ id: '1', dangerousFragments: [] }],
+                                }),
+                            },
+                        ],
+                    },
+                },
+            ],
+        })
+    })
+    const response = await ai.analyze({
+        thinking: { enabled: false, level: 'medium' },
+        tracks: [
+            { id: '1', title: 'Есть текст', artists: 'Artist', lyrics: 'текст' },
+            { id: '2', title: 'Нет текста', artists: 'Artist', lyrics: null },
+        ],
+    })
+    assert.deepEqual(keys, ['first', 'second'])
+    assert.deepEqual(
+        response.results.map(result => [result.id, result.status]),
+        [
+            ['1', 'analyzed'],
+            ['2', 'lyrics_unavailable'],
+        ],
+    )
+    assert.equal(payload.generationConfig.responseSchema.type, 'OBJECT')
+    assert.equal(payload.generationConfig.responseSchema.properties.tracks.items.type, 'OBJECT')
+    assert.equal(
+        payload.generationConfig.responseSchema.properties.tracks.items.properties.dangerousFragments.items.properties.timestamp.type,
+        'STRING',
+    )
+    assert.equal(
+        payload.generationConfig.responseSchema.properties.tracks.items.properties.dangerousFragments.items.properties.timestamp.nullable,
+        true,
+    )
+    assert.equal('additionalProperties' in payload.generationConfig.responseSchema, false)
+})
 
 test('поиск по каталогам нормализует кириллицу, убирает дубли и сохраняет только метаданные', async () => {
     const calls: string[] = []
-    const item = (name: string) => `<a class="track-item__title">${name} &amp; свет</a>
+    const item = (name: string) => `<a href="/song/42"><span class="track-item__title">${name} &amp; свет</span></a>
         <span class="track-item__artist"><b>Май</b></span><span class="track-item__duration">03:02</span>`
     const search = candidateSearch(async (url, init) => {
         const { hostname, searchParams } = new URL(String(url))
@@ -34,7 +89,9 @@ test('поиск по каталогам нормализует кириллиц
         throw Error('Неожиданный запрос')
     })
     const [first, second] = await Promise.all([search('Хитмос', 'Май елка'), search('Хитмос', 'Май елка')])
-    assert.deepEqual(first, [{ source: 'Хитмос', artist: 'Май', title: 'Ёлка & свет', durationMs: 182000 }])
+    assert.deepEqual(first, [
+        { source: 'Хитмос', artist: 'Май', title: 'Ёлка & свет', durationMs: 182000, sourceUrl: 'https://rus.hitmos.fm/song/42' },
+    ])
     assert.deepEqual(first, second)
     assert.deepEqual(await search('Deezer', 'Май елка'), [{ source: 'Deezer', artist: 'Май', title: 'Ёлка', durationMs: 172000 }])
     assert.deepEqual(await search('iTunes', 'Май елка'), [{ source: 'iTunes', artist: 'Май', title: 'Ёлка', durationMs: 174001 }])
@@ -43,6 +100,32 @@ test('поиск по каталогам нормализует кириллиц
     assert.deepEqual(calls, ['hitmos.fm', 'rus.hitmos.fm', 'api.deezer.com', 'itunes.apple.com'])
     const redirect = candidateSearch(async () => Response.redirect('https://example.com/search'))
     await assert.rejects(redirect('Хитмос', 'test'), /перенаправление/)
+})
+
+test('Hitmos-аудио скачивается только со страницы кандидата и возвращается ограниченным MP3', async () => {
+    const requests: string[] = []
+    const audio = Buffer.from('mock-mp3')
+    const fetch = async (input: string | URL | Request) => {
+        const url = new URL(String(input))
+        requests.push(url.href)
+        if (url.pathname === '/song/42') {
+            const track = JSON.stringify({ id: 42, title: 'Ёлка', artist: 'Май', download: 'https://cdn.hitmos.fm/42.mp3' })
+            return new Response(`<script>self.__next_f.push([1,${JSON.stringify(track)}])</script>`, { headers: { 'Content-Type': 'text/html' } })
+        }
+        return new Response(audio, { headers: { 'Content-Type': 'audio/mpeg' } })
+    }
+    assert.deepEqual(await resolveHitmosAudioUrl('https://rus.hitmos.fm/song/42', fetch), 'https://cdn.hitmos.fm/42.mp3')
+    assert.deepEqual(requests, ['https://rus.hitmos.fm/song/42'])
+    requests.length = 0
+    const response = await downloadHitmosCandidate('https://rus.hitmos.fm/song/42', fetch)
+    assert.deepEqual(response, audio)
+    assert.deepEqual(requests, ['https://rus.hitmos.fm/song/42', 'https://cdn.hitmos.fm/42.mp3'])
+    await assert.rejects(
+        downloadHitmosCandidate('https://127.0.0.1/song/42', async () => {
+            throw Error('must not fetch')
+        }),
+        /Недопустимая страница/,
+    )
 })
 
 test('кэш карточек сохраняет лайки и обновления между перезапусками', async t => {
@@ -93,6 +176,18 @@ test('пагинация, дубли, исключения и фильтры', a
     assert.deepEqual(filterRows(rows, { ...defaults, min: 2, replaced: 'yes', q: '1' }), [rows[1]])
     assert.equal(parseTrack('https://music.yandex.ru/album/3/track/654?utm=abc'), '654')
     assert.throws(() => parseTrack('../123'))
+})
+
+test('позиция фрагмента берется из таймкода или оценивается по строкам текста', () => {
+    assert.equal(parseAiTimestamp('[01:02.500]'), 62.5)
+    assert.equal(parseAiTimestamp('1:02:03'), 3723)
+    assert.deepEqual(resolveAiPosition({ timestamp: '[00:10]', text: 'не найдено' }, 'текст', 120000), { seconds: 10, approximate: false })
+    assert.deepEqual(resolveAiPosition({ timestamp: null, text: 'опасная строка' }, 'первая строка\nопасная строка\nтретья строка', 120000), {
+        seconds: 60,
+        approximate: true,
+    })
+    assert.equal(estimateAiTimestamp('первая\nопасная строка\nтретья', 'нет', 120000), undefined)
+    assert.equal(formatAiTime(3723), '1:02:03')
 })
 
 function silentWav() {

@@ -29,6 +29,7 @@ export function openEditor(store: Moderation, closed: () => void, choice?: Audio
         committed = false,
         working = false
     let prepared: (Prepared & { key: string }) | undefined
+    let candidateReviewedKey: string | undefined, candidateReviewedCover: Blob | undefined
     const details = <div />
     const feedback = <div role="status" class={styles.error} />
     const content = (
@@ -37,7 +38,11 @@ export function openEditor(store: Moderation, closed: () => void, choice?: Audio
                 <div class={styles.selected}>
                     <strong>{candidate.source + ' · ' + candidate.artist + ' — ' + candidate.title}</strong>
                     <span>{'Кандидат ' + time(candidate.durationMs) + ' · Оригинал ' + time(track.durationMs)}</span>
-                    <small>Для подмены используется выбранный вами аудиофайл. Проверьте его в предпросмотре.</small>
+                    <small>
+                        {choice?.audioUrl && !choice.file
+                            ? 'Предпросмотр использует raw-ссылку; скачивание и сохранение произойдут при принятии.'
+                            : 'Для подмены используется выбранный вами аудиофайл. Проверьте его в предпросмотре.'}
+                    </small>
                 </div>
             ) : null}
             {details}
@@ -75,8 +80,29 @@ export function openEditor(store: Moderation, closed: () => void, choice?: Audio
     }
     async function prepare() {
         const { key, draft, audio, cover } = read()
+        if (candidate && !audio && !cover && !Object.keys(draft.patch).length) {
+            prepared = undefined
+            candidateReviewedKey = key
+            candidateReviewedCover = cover
+            details.replaceChildren(
+                <div>
+                    <b>Только аудио</b>
+                    <p>Raw-ссылка используется для предпросмотра. Файл будет скачан с Hitmos только при принятии.</p>
+                </div>,
+            )
+            return undefined
+        }
         const review = await store.api.review(row.id, draft, audio, cover)
-        prepared = { key, review, audio, cover }
+        prepared = {
+            key,
+            review,
+            audio,
+            cover,
+            audioUrl: !audio ? choice?.audioUrl : undefined,
+            audioDurationMs: candidate?.durationMs,
+        }
+        candidateReviewedKey = key
+        candidateReviewedCover = cover
         const info = review.audio
         details.replaceChildren(
             <div>
@@ -101,11 +127,38 @@ export function openEditor(store: Moderation, closed: () => void, choice?: Audio
         const draft = mode === 'draft' ? await prepare() : undefined
         if (disposed || store.stopped) return
         store.mode = mode
-        await store.preview.show(track, mode, store.remote, draft)
+        if (mode === 'draft' && !draft && choice?.audioUrl) {
+            const current = read()
+            await store.preview.show(track, mode, store.remote, {
+                audioUrl: choice.audioUrl,
+                audioDurationMs: candidate?.durationMs,
+                review: { patch: current.draft.patch },
+            })
+        } else {
+            await store.preview.show(track, mode, store.remote, draft)
+        }
         store.changed()
     }
     async function accept() {
         const current = read()
+        if (candidate && !current.audio) {
+            if (!candidate.sourceUrl) throw Error('У кандидата нет исходной страницы Hitmos')
+            if (candidateReviewedKey !== current.key || candidateReviewedCover !== current.cover) {
+                await prepare()
+                feedback.textContent = 'Проверьте изменения и подтвердите принятие.'
+                return
+            }
+            committed = true
+            try {
+                const review = await store.api.reviewHitmos(row.id, current.draft, candidate, current.cover)
+                await store.accept(row, review)
+            } catch (e) {
+                committed = false
+                throw e
+            }
+            closeAlert(editor.spoofAlert)
+            return
+        }
         if (!prepared || current.key !== prepared.key || current.audio !== prepared.audio || current.cover !== prepared.cover) {
             await prepare()
             feedback.textContent = 'Проверьте изменения и подтвердите принятие.'

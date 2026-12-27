@@ -8,15 +8,41 @@ function text(node: Node): string {
     return 'childNodes' in node ? node.childNodes.map(text).join('') : ''
 }
 
+function hitmosTrackUrl(raw: string, base = 'https://rus.hitmos.fm') {
+    try {
+        const url = new URL(raw, base)
+        if (
+            url.protocol !== 'https:' ||
+            !['hitmos.fm', 'rus.hitmos.fm'].includes(url.hostname) ||
+            url.username ||
+            url.password ||
+            (url.port && url.port !== '443') ||
+            url.search ||
+            url.hash
+        )
+            return undefined
+        const match = /^\/song\/(\d+)\/?$/.exec(url.pathname)
+        return match ? `https://rus.hitmos.fm/song/${match[1]}` : undefined
+    } catch {
+        return undefined
+    }
+}
+
 // Only read the visible search result labels. Never load resources from the page.
 function hitmos(html: string) {
     const rows: Candidate[] = []
     let current: Candidate | undefined
-    function visit(node: Node) {
+    function visit(node: Node, parents: Node[] = []) {
         if ('attrs' in node) {
             const classes = node.attrs.find(a => a.name === 'class')?.value.split(/\s+/) ?? []
             if (classes.includes('track-item__title')) {
                 current = { source: 'Хитмос', title: text(node), artist: '' }
+                for (const parent of [...parents, node].reverse()) {
+                    if (!('tagName' in parent) || parent.tagName !== 'a' || !('attrs' in parent)) continue
+                    const href = parent.attrs.find(a => a.name === 'href')?.value
+                    if (href) current.sourceUrl = hitmosTrackUrl(href)
+                    if (current.sourceUrl) break
+                }
                 rows.push(current)
             } else if (current && classes.includes('track-item__artist')) current.artist = text(node)
             else if (current && classes.includes('track-item__duration')) {
@@ -25,7 +51,7 @@ function hitmos(html: string) {
                 current = undefined
             }
         }
-        if ('childNodes' in node) node.childNodes.forEach(visit)
+        if ('childNodes' in node) node.childNodes.forEach(child => visit(child, [...parents, node]))
     }
     visit(parse(html))
     if (!rows.length && !/ничего не найдено|не найдено|нет результатов/i.test(html)) throw Error('Не удалось прочитать выдачу Хитмоса')
@@ -151,4 +177,150 @@ export function candidateSearch(request: typeof fetch = fetch) {
             throw e
         }
     }
+}
+
+function publicHitmosAudioUrl(raw: string, base: string) {
+    try {
+        const url = new URL(raw, base)
+        if (
+            url.protocol !== 'https:' ||
+            (url.hostname !== 'hitmos.fm' && !url.hostname.endsWith('.hitmos.fm')) ||
+            url.username ||
+            url.password ||
+            (url.port && url.port !== '443') ||
+            url.hash
+        )
+            return undefined
+        return url
+    } catch {
+        return undefined
+    }
+}
+
+async function readBounded(response: Response, maxBytes: number) {
+    const contentLength = Number(response.headers.get('content-length'))
+    if (!response.body || (Number.isFinite(contentLength) && contentLength > maxBytes)) throw Error('Ответ Hitmos слишком большой')
+    const reader = response.body.getReader()
+    const chunks: Buffer[] = []
+    let size = 0
+    for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        size += value.byteLength
+        if (size > maxBytes) {
+            await reader.cancel()
+            throw Error('Ответ Hitmos слишком большой')
+        }
+        chunks.push(Buffer.from(value))
+    }
+    return Buffer.concat(chunks)
+}
+
+function extractHitmosTrack(html: string, id: string) {
+    const sources = [html]
+    const flight = /self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g
+    for (const match of html.matchAll(flight)) {
+        try {
+            sources.push(JSON.parse(match[1]))
+        } catch {
+            continue
+        }
+    }
+    for (const source of sources) {
+        const starts = /\{"id"\s*:\s*(\d+)\s*,\s*"title"\s*:/g
+        for (const match of source.matchAll(starts)) {
+            if (match[1] !== id || match.index === undefined) continue
+            let depth = 0
+            let quoted = false
+            let escaped = false
+            for (let i = match.index; i < source.length; i++) {
+                const char = source[i]
+                if (quoted) {
+                    if (escaped) escaped = false
+                    else if (char === '\\') escaped = true
+                    else if (char === '"') quoted = false
+                    continue
+                }
+                if (char === '"') quoted = true
+                else if (char === '{') depth++
+                else if (char === '}' && --depth === 0) {
+                    try {
+                        return JSON.parse(source.slice(match.index, i + 1)) as { download?: string; play?: string }
+                    } catch {
+                        break
+                    }
+                }
+            }
+        }
+    }
+    throw Error('Не удалось найти аудио трека на Hitmos')
+}
+
+async function requestHitmos(raw: string, request: typeof fetch, allowed: (url: URL) => boolean, maxBytes: number, timeout: number, accept: string) {
+    let url = new URL(raw)
+    for (let redirects = 0; redirects <= 5; redirects++) {
+        if (!allowed(url)) throw Error('Недопустимый адрес Hitmos')
+        const response = await request(url, {
+            redirect: 'manual',
+            signal: AbortSignal.timeout(timeout),
+            headers: { Accept: accept },
+        })
+        if ([301, 302, 303, 307, 308].includes(response.status)) {
+            const location = response.headers.get('location')
+            await response.body?.cancel()
+            if (!location || redirects === 5) throw Error('Слишком много перенаправлений Hitmos')
+            url = new URL(location, url)
+            continue
+        }
+        if (!response.ok) {
+            await response.body?.cancel()
+            throw Error('Hitmos · HTTP ' + response.status)
+        }
+        return { response, body: await readBounded(response, maxBytes) }
+    }
+    throw Error('Слишком много перенаправлений Hitmos')
+}
+
+export async function downloadHitmosCandidate(rawSourceUrl: unknown, request: typeof fetch = fetch) {
+    const audioUrl = await resolveHitmosAudioUrl(rawSourceUrl, request)
+    const audio = await requestHitmos(
+        audioUrl,
+        request,
+        publicHitmosAudioUrlPredicate,
+        96 * 1024 * 1024,
+        90000,
+        'audio/mpeg, application/octet-stream',
+    )
+    const type = audio.response.headers.get('content-type')?.split(';')[0]
+    const disposition = audio.response.headers.get('content-disposition') ?? ''
+    const mp3Disposition = /\.mp3(?:[";]|$)/i.test(disposition + ' ' + new URL(audioUrl).pathname)
+    if (
+        !['audio/mpeg', 'audio/mp3'].includes(type ?? '') &&
+        !(['application/octet-stream', 'binary/octet-stream', 'application/force-download'].includes(type ?? '') && mp3Disposition)
+    ) {
+        throw Error('Hitmos вернул файл не в формате MP3')
+    }
+    if (!audio.body.byteLength) throw Error('Hitmos вернул пустой аудиофайл')
+    return audio.body
+}
+
+export async function resolveHitmosAudioUrl(rawSourceUrl: unknown, request: typeof fetch = fetch) {
+    if (typeof rawSourceUrl !== 'string') throw Error('У кандидата нет страницы Hitmos')
+    const sourceUrl = hitmosTrackUrl(rawSourceUrl)
+    if (!sourceUrl) throw Error('Недопустимая страница кандидата Hitmos')
+    const songId = /\/song\/(\d+)$/.exec(sourceUrl)?.[1]
+    if (!songId) throw Error('Некорректный ID трека Hitmos')
+
+    const page = await requestHitmos(sourceUrl, request, url => hitmosTrackUrl(url.href) === sourceUrl, 3 * 1024 * 1024, 15000, 'text/html')
+    if (page.response.headers.get('content-type')?.split(';')[0] !== 'text/html') throw Error('Hitmos вернул страницу неизвестного типа')
+    const track = extractHitmosTrack(page.body.toString(), songId)
+    for (const link of [track.download, track.play]) {
+        const audioUrl = link && publicHitmosAudioUrl(link, sourceUrl)
+        if (audioUrl) return audioUrl.href
+    }
+    throw Error('У Hitmos нет доступной ссылки на MP3 для этого трека')
+}
+
+function publicHitmosAudioUrlPredicate(url: URL) {
+    return !!publicHitmosAudioUrl(url.href, url.href)
 }

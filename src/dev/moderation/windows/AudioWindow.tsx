@@ -12,12 +12,12 @@ export function time(ms?: number) {
     return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-export type AudioChoice = { candidate: Candidate; file: File }
+export type AudioChoice = { candidate: Candidate; file?: File; audioUrl?: string }
 
 export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => void) {
     let selected = '',
         generation = 0
-    let candidate: Candidate | undefined, file: File | undefined
+    let candidate: Candidate | undefined, file: File | undefined, audioUrl: string | undefined
     const input = (
         <input type="search" aria-label="Поиск аудиокандидатов" placeholder="Исполнитель и название" maxlength="200" />
     ) as unknown as HTMLInputElement
@@ -41,7 +41,7 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
         </div>
     )
     function choice(): AudioChoice | undefined {
-        if (selected === store.selected?.id && candidate && file) return { candidate, file }
+        if (selected === store.selected?.id && candidate && (file || audioUrl)) return { candidate, file, audioUrl }
     }
 
     async function restoreOriginal() {
@@ -57,6 +57,7 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
         if (!/\.(mp3|wav|flac|ogg)$/i.test(picked.name)) throw Error('Поддерживаются MP3, WAV, FLAC и OGG')
         await restoreOriginal()
         file = picked
+        audioUrl = undefined
         showSelection()
     }
 
@@ -65,13 +66,21 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
         const current = choice()
         if (!track || !current) return
         if (store.mode === 'draft') return restoreOriginal()
-        const durationMs = Math.round((await getAudioMetadata(current.file)).duration * 1000)
-        if (store.stopped || current.file !== choice()?.file) return
-        if (!Number.isFinite(durationMs) || durationMs <= 0) throw Error('Не удалось определить длительность файла')
-        await store.preview.show(track, 'draft', store.remote, {
-            audio: current.file,
-            review: { patch: {}, audio: { durationMs, bytes: current.file.size } },
-        })
+        if (current.file) {
+            const durationMs = Math.round((await getAudioMetadata(current.file)).duration * 1000)
+            if (store.stopped || current.file !== choice()?.file) return
+            if (!Number.isFinite(durationMs) || durationMs <= 0) throw Error('Не удалось определить длительность файла')
+            await store.preview.show(track, 'draft', store.remote, {
+                audio: current.file,
+                review: { patch: {}, audio: { durationMs, bytes: current.file.size } },
+            })
+        } else if (current.audioUrl) {
+            await store.preview.show(track, 'draft', store.remote, {
+                audioUrl: current.audioUrl,
+                audioDurationMs: current.candidate.durationMs,
+                review: { patch: {} },
+            })
+        }
         store.mode = 'draft'
     }
 
@@ -90,7 +99,9 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
                     onclick={() =>
                         store.run(async () => {
                             await restoreOriginal()
+                            generation++
                             candidate = file = undefined
+                            audioUrl = undefined
                             controls.hidden = false
                             showSelection()
                         })
@@ -103,12 +114,21 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
             </div>,
             <div class={styles.meta}>
                 <strong title={item.artist + ' — ' + item.title}>{item.artist + ' — ' + item.title}</strong>
-                <span title={file?.name}>{file?.name ?? 'Прикрепите свой аудиофайл для этой версии'}</span>
+                <span title={file?.name ?? audioUrl}>
+                    {file?.name ??
+                        (store.busy
+                            ? 'Получение raw-ссылки для предпросмотра…'
+                            : audioUrl
+                              ? 'Прослушивание по raw-ссылке; скачивание — после принятия'
+                              : 'Прикрепите свой аудиофайл для этой версии')}
+                </span>
             </div>,
             <div class={styles.line}>
-                <button onclick={() => store.run(pick)}>{file ? 'Сменить файл' : 'Выбрать файл'}</button>
-                {file ? <button onclick={() => store.run(listen)}>{store.mode === 'draft' ? 'К оригиналу' : 'Слушать'}</button> : null}
-                {file ? (
+                <button disabled={store.busy ? '' : undefined} onclick={() => store.run(pick)}>
+                    {file ? 'Сменить файл' : 'Выбрать файл'}
+                </button>
+                {file || audioUrl ? <button onclick={() => store.run(listen)}>{store.mode === 'draft' ? 'К оригиналу' : 'Слушать'}</button> : null}
+                {file || audioUrl ? (
                     <button
                         class={styles.primary}
                         onclick={() => {
@@ -164,7 +184,27 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
                             onclick={() => {
                                 if (store.busy || current !== generation || selected !== store.selected?.id) return
                                 candidate = item
+                                file = undefined
+                                audioUrl = undefined
+                                const operation = ++generation
                                 showSelection()
+                                if (item.source !== 'Хитмос' || !item.sourceUrl) return
+                                void store.run(async () => {
+                                    await restoreOriginal()
+                                    const track = store.selected?.track
+                                    if (!track || operation !== generation || store.stopped) return
+                                    const result = await store.api.candidateAudioUrl(item)
+                                    if (operation !== generation || store.stopped) return
+                                    audioUrl = result.url
+                                    await store.preview.show(track, 'draft', store.remote, {
+                                        audioUrl,
+                                        audioDurationMs: item.durationMs,
+                                        review: { patch: {} },
+                                    })
+                                    if (operation !== generation || store.stopped) return
+                                    store.mode = 'draft'
+                                    showSelection()
+                                })
                             }}
                         >
                             <div class={styles.candidate}>
@@ -220,6 +260,7 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
         }
         selected = id
         candidate = file = undefined
+        audioUrl = undefined
         showSelection()
         generation++
         list.replaceChildren()

@@ -13,6 +13,44 @@
     visibility: visible;
 }
 
+.CensorshipMarkerHost {
+    position: relative !important;
+}
+
+.CensorshipMarkers {
+    position: absolute;
+    z-index: 3;
+    inset: 50% 0 auto;
+    height: 0;
+    pointer-events: none;
+}
+
+.CensorshipMarker {
+    position: absolute;
+    top: -5px;
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 2px solid var(--ym-background-color-primary-enabled, #111);
+    border-radius: 50%;
+    background: #ff5b5b;
+    box-shadow: 0 0 0 1px #ff5b5b;
+    transform: translateX(-50%);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.CensorshipMarker:hover,
+.CensorshipMarker:focus-visible {
+    z-index: 1;
+    transform: translateX(-50%) scale(1.35);
+}
+
+.CensorshipMarkerApproximate {
+    background: #ffb84d;
+    box-shadow: 0 0 0 1px #ffb84d;
+}
+
 .TutorialTooltip {
     @extend .Popup;
     z-index: calc(var(--ym-z-index-popover) - 1);

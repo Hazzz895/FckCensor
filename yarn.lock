@@ -302,11 +302,6 @@ file-type@^21.3.4:
     token-types "^6.1.1"
     uint8array-extras "^1.4.0"
 
-groq-sdk@^1.6.0:
-  version "1.6.0"
-  resolved "https://registry.npmjs.org/groq-sdk/-/groq-sdk-1.6.0.tgz"
-  integrity sha512-ggMgo6n84aZdNObgkSbSxWrdAq4wABsViIRb5e4N15bMUtDLZVhqlgZOI7X4TeqdBMdaVUOuUdZxAZIp06u0vw==
-
 has-flag@^4.0.0:
   version "4.0.0"
   resolved "https://registry.npmjs.org/has-flag/-/has-flag-4.0.0.tgz"

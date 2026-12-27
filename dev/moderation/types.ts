@@ -9,6 +9,7 @@ export interface Candidate {
     title: string
     artist: string
     durationMs?: number
+    sourceUrl?: string
 }
 export interface ReportGroup {
     id: string
@@ -44,6 +45,49 @@ export interface Repository {
     behind: number
     dirty: boolean
     commits: { hash: string; title: string }[]
+}
+
+export const aiThinkingLevels = ['low', 'medium', 'high'] as const
+export type AiThinkingLevel = (typeof aiThinkingLevels)[number]
+export type AiTrackStatus = 'analyzed' | 'lyrics_unavailable' | 'analysis_unavailable'
+
+export interface CensoredFragment {
+    level: 'low' | 'medium' | 'high' | 'censored'
+    text: string
+    timestamp: string | null
+    category: 'drugs' | 'lgbt' | 'suicide' | 'childfree' | 'goverment' | 'military' | 'censored' | 'unknown'
+    reason: string
+}
+
+export interface AiTrackInput {
+    id: string
+    title: string
+    artists: string
+    lyrics: string | null
+}
+
+export interface AiTrackResult {
+    id: string
+    status: AiTrackStatus
+    dangerousFragments: CensoredFragment[]
+    error?: string
+}
+
+export interface AiLyricsRequest {
+    tracks: AiTrackInput[]
+    thinking: { enabled: boolean; level: AiThinkingLevel }
+}
+
+export interface AiLyricsResponse {
+    results: AiTrackResult[]
+    model: string
+}
+
+export interface AiSettings {
+    auto: boolean
+    thinkingEnabled: boolean
+    thinkingLevel: AiThinkingLevel
+    batchSize: number
 }
 
 export function validId(id: string) {

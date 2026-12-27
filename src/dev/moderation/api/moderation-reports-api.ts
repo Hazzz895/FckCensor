@@ -1,5 +1,16 @@
 import { net } from '@pulsesync/addon-sdk'
-import type { ReportGroup, Repository, Review, RemoteList, Draft, Track, Candidate, Catalog } from '../../../../dev/moderation/types'
+import type {
+    ReportGroup,
+    Repository,
+    Review,
+    RemoteList,
+    Draft,
+    Track,
+    Candidate,
+    Catalog,
+    AiLyricsRequest,
+    AiLyricsResponse,
+} from '../../../../dev/moderation/types'
 
 export class ModerationApi {
     private lifetime = new AbortController()
@@ -39,6 +50,13 @@ export class ModerationApi {
     candidates(source: Catalog, query: string) {
         return this.request<Candidate[]>('/candidates', { source, query })
     }
+    candidateAudioUrl(candidate: Candidate) {
+        if (candidate.source !== 'Хитмос' || !candidate.sourceUrl) throw Error('Для этого кандидата нет прямой ссылки на аудио')
+        return this.request<{ url: string }>('/candidate-audio-url', { sourceUrl: candidate.sourceUrl })
+    }
+    aiLyrics(request: AiLyricsRequest) {
+        return this.request<AiLyricsResponse>('/ai/lyrics', request)
+    }
     cachedTracks(ids: string[]) {
         return this.request<Track[]>('/track-cache/read', ids)
     }
@@ -69,6 +87,14 @@ export class ModerationApi {
         if (audio) form.append('audio', audio)
         if (cover) form.append('cover', cover)
         return this.request<Review>('/tracks/' + id + '/preview', form)
+    }
+    reviewHitmos(id: string, draft: Draft, candidate: Candidate, cover?: Blob) {
+        if (candidate.source !== 'Хитмос' || !candidate.sourceUrl) throw Error('Для этого кандидата нет автозагрузки аудио')
+        const form = new FormData()
+        form.append('draft', JSON.stringify(draft))
+        form.append('sourceUrl', candidate.sourceUrl)
+        if (cover) form.append('cover', cover)
+        return this.request<Review>('/tracks/' + id + '/preview-hitmos', form)
     }
     accept({ id, revision }: Review) {
         return this.request('/tracks/' + id + '/accept', { revision })

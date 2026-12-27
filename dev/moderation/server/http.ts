@@ -4,7 +4,8 @@ import { includedTracks, validId, type Draft } from '../types.ts'
 import type { Reports } from './reports.ts'
 import { makeList } from './list.ts'
 import { openTrackCache } from './track-cache.ts'
-import { candidateSearch } from './candidates.ts'
+import { candidateSearch, downloadHitmosCandidate, resolveHitmosAudioUrl } from './candidates.ts'
+import type { GeminiLyricsModeration } from './ai.ts'
 
 async function body(req: IncomingMessage, max = 4096) {
     const chunks: Buffer[] = []
@@ -23,7 +24,7 @@ async function file(data: FormData, name: string, limit: number) {
     return Buffer.from(await item.arrayBuffer())
 }
 
-export async function moderationServer(dir: string, session: string, reports: Reports) {
+export async function moderationServer(dir: string, session: string, reports: Reports, ai?: GeminiLyricsModeration) {
     const db = await makeList(dir)
     const cache = await openTrackCache(dir)
     const search = candidateSearch()
@@ -45,6 +46,20 @@ export async function moderationServer(dir: string, session: string, reports: Re
             const { source, query } = JSON.parse((await body(req)).toString())
             return search(source, query)
         }
+        if (url === '/candidate-audio-url') {
+            const { sourceUrl } = JSON.parse((await body(req, 8192)).toString())
+            return { url: await resolveHitmosAudioUrl(sourceUrl) }
+        }
+        if (url === '/ai/lyrics') {
+            if (!ai) throw Error('ИИ-модерация недоступна')
+            const input = JSON.parse((await body(req, 16 * 1024 * 1024)).toString())
+            if (!input || !Array.isArray(input.tracks) || input.tracks.length < 1 || input.tracks.length > 10)
+                throw Error('Проверьте список треков для ИИ-модерации')
+            if (!input.thinking || typeof input.thinking.enabled !== 'boolean' || !['low', 'medium', 'high'].includes(input.thinking.level)) {
+                throw Error('Проверьте настройки раздумий Gemini')
+            }
+            return ai.analyze(input)
+        }
         if (url === '/track-cache/read') return cache.read(JSON.parse((await body(req, 8192)).toString()))
         if (url === '/track-cache/write') {
             const { tracks, final } = JSON.parse((await body(req, 8 * 1024 * 1024)).toString())
@@ -58,7 +73,7 @@ export async function moderationServer(dir: string, session: string, reports: Re
                 await db.git.push(JSON.parse((await body(req)).toString()))
                 return { ok: true }
             }
-            const match = url?.match(/^\/(reports|tracks)\/(\d+)\/(reject|preview|accept)$/)
+            const match = url?.match(/^\/(reports|tracks)\/(\d+)\/(reject|preview-hitmos|preview|accept)$/)
             if (!match || !validId(match[2])) throw Error('Некорректный запрос')
             const [, group, id, action] = match
             if (group === 'reports' && action === 'reject') {
@@ -78,6 +93,18 @@ export async function moderationServer(dir: string, session: string, reports: Re
                 if (typeof input !== 'string' || input.length > 256000) throw Error('Проверьте метаданные')
                 const draft = JSON.parse(input) as Draft
                 return await db.preview(id, draft, await file(data, 'audio', 96 * 1024 * 1024), await file(data, 'cover', 8 * 1024 * 1024))
+            }
+            if (group === 'tracks' && action === 'preview-hitmos') {
+                const data = await new Response(await body(req, 16 * 1024 * 1024), {
+                    headers: { 'Content-Type': req.headers['content-type'] || '' },
+                }).formData()
+                const input = data.get('draft')
+                const sourceUrl = data.get('sourceUrl')
+                if (typeof input !== 'string' || input.length > 256000 || typeof sourceUrl !== 'string')
+                    throw Error('Проверьте данные Hitmos-подмены')
+                const draft = JSON.parse(input) as Draft
+                const audio = await downloadHitmosCandidate(sourceUrl)
+                return await db.preview(id, draft, audio, await file(data, 'cover', 8 * 1024 * 1024))
             }
             throw Error('Неизвестный запрос')
         } finally {
