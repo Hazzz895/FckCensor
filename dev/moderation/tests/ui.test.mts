@@ -25,6 +25,8 @@ test('сборка, полноэкранный плеер, редактор, п�
     assert.ok(!code.includes('private-test-only'))
     const manifest = JSON.parse(await readFile(path.join(temp, 'metadata.json'), 'utf8'))
     assert.ok(manifest.allowedUrls.includes('http://127.0.0.1:2008/'))
+    assert.ok(manifest.allowedUrls.includes('https://dw2.hitmos.fm/'))
+    assert.ok(manifest.allowedUrls.includes('https://pl2.hitmos.fm/'))
     const { window: w } = new JSDOM('<body><div class="FullscreenPlayerDesktopContent_root__tKNGK"></div></body>', {
         url: 'https://music.yandex.ru/',
         runScripts: 'outside-only',

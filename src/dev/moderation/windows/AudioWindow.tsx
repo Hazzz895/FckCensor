@@ -17,7 +17,7 @@ export type AudioChoice = { candidate: Candidate; file?: File; audioUrl?: string
 export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => void) {
     let selected = '',
         generation = 0
-    let candidate: Candidate | undefined, file: File | undefined, audioUrl: string | undefined
+    let candidate: Candidate | undefined, file: File | undefined, audioUrl: string | undefined, audioError = ''
     const input = (
         <input type="search" aria-label="Поиск аудиокандидатов" placeholder="Исполнитель и название" maxlength="200" />
     ) as unknown as HTMLInputElement
@@ -58,6 +58,7 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
         await restoreOriginal()
         file = picked
         audioUrl = undefined
+        audioError = ''
         showSelection()
     }
 
@@ -102,6 +103,7 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
                             generation++
                             candidate = file = undefined
                             audioUrl = undefined
+                            audioError = ''
                             controls.hidden = false
                             showSelection()
                         })
@@ -122,10 +124,11 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
                               ? 'Прослушивание по raw-ссылке; скачивание — после принятия'
                               : 'Прикрепите свой аудиофайл для этой версии')}
                 </span>
+                {audioError ? <small class={styles.error}>{audioError}</small> : null}
             </div>,
             <div class={styles.line}>
                 <button disabled={store.busy ? '' : undefined} onclick={() => store.run(pick)}>
-                    {file ? 'Сменить файл' : 'Выбрать файл'}
+                    {file ? 'Сменить файл' : audioUrl ? 'Выбрать свой файл' : 'Выбрать файл'}
                 </button>
                 {file || audioUrl ? <button onclick={() => store.run(listen)}>{store.mode === 'draft' ? 'К оригиналу' : 'Слушать'}</button> : null}
                 {file || audioUrl ? (
@@ -186,24 +189,36 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
                                 candidate = item
                                 file = undefined
                                 audioUrl = undefined
+                                audioError = ''
                                 const operation = ++generation
                                 showSelection()
-                                if (item.source !== 'Хитмос' || !item.sourceUrl) return
-                                void store.run(async () => {
-                                    await restoreOriginal()
-                                    const track = store.selected?.track
-                                    if (!track || operation !== generation || store.stopped) return
-                                    const result = await store.api.candidateAudioUrl(item)
-                                    if (operation !== generation || store.stopped) return
-                                    audioUrl = result.url
-                                    await store.preview.show(track, 'draft', store.remote, {
-                                        audioUrl,
-                                        audioDurationMs: item.durationMs,
-                                        review: { patch: {} },
-                                    })
-                                    if (operation !== generation || store.stopped) return
-                                    store.mode = 'draft'
+                                if (item.source !== 'Хитмос') return
+                                if (!item.sourceUrl) {
+                                    audioError = 'В поисковом результате нет ссылки на страницу трека Hitmos'
                                     showSelection()
+                                    return
+                                }
+                                void store.run(async () => {
+                                    try {
+                                        await restoreOriginal()
+                                        const track = store.selected?.track
+                                        if (!track || operation !== generation || store.stopped) return
+                                        const result = await store.api.candidateAudioUrl(item)
+                                        if (operation !== generation || store.stopped) return
+                                        audioUrl = result.url
+                                        await store.preview.show(track, 'draft', store.remote, {
+                                            audioUrl,
+                                            audioDurationMs: item.durationMs,
+                                            review: { patch: {} },
+                                        })
+                                        if (operation !== generation || store.stopped) return
+                                        store.mode = 'draft'
+                                        showSelection()
+                                    } catch (error) {
+                                        audioError = error instanceof Error ? error.message : String(error)
+                                        showSelection()
+                                        throw error
+                                    }
                                 })
                             }}
                         >
@@ -261,6 +276,7 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
         selected = id
         candidate = file = undefined
         audioUrl = undefined
+        audioError = ''
         showSelection()
         generation++
         list.replaceChildren()
@@ -284,6 +300,8 @@ export function audioWindow(store: Moderation, edit: (choice: AudioChoice) => vo
         dispose: () => {
             generation++
             candidate = file = undefined
+            audioUrl = undefined
+            audioError = ''
         },
     }
 }

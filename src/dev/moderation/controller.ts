@@ -159,7 +159,7 @@ export class Moderation {
         }
         const duration = durationMs / 1000
         const seconds = Math.min(duration, Math.max(0, position.seconds))
-        api.client.setProgress(seconds - 2)
+        api.client.setProgress(seconds - 0.5)
         this.message = `Переход к ${position.approximate ? '~' : ''}${formatAiTime(seconds)}`
         refreshCensorshipMarkers()
         this.changed()

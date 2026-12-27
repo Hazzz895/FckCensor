@@ -72,8 +72,8 @@ test('Gemini-модерация ротирует ключи и возвраща�
 
 test('поиск по каталогам нормализует кириллицу, убирает дубли и сохраняет только метаданные', async () => {
     const calls: string[] = []
-    const item = (name: string) => `<a href="/song/42"><span class="track-item__title">${name} &amp; свет</span></a>
-        <span class="track-item__artist"><b>Май</b></span><span class="track-item__duration">03:02</span>`
+    const item = (name: string) => `<a class="track-item__truncate track-item__title track-item__link" href="/song/42">${name} &amp; свет</a>
+        <a class="track-item__truncate track-item__artist track-item__link"><b>Май</b></a><span class="track-item__duration">03:02</span>`
     const search = candidateSearch(async (url, init) => {
         const { hostname, searchParams } = new URL(String(url))
         assert.equal(init?.redirect, 'manual')

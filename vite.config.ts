@@ -22,7 +22,9 @@ export async function addonBuild(mode: string, moderation?: { session: string; p
     const url = moderation ? 'http://127.0.0.1:' + moderation.port : ''
     const manifest = defineAddonManifest({
         ...addonConfig,
-        allowedUrls: moderation ? [...(addonConfig.allowedUrls ?? []), url + '/'] : addonConfig.allowedUrls,
+        allowedUrls: moderation
+            ? [...(addonConfig.allowedUrls ?? []), url + '/', 'https://hitmos.fm/', 'https://rus.hitmos.fm/', 'https://dw2.hitmos.fm/', 'https://dw1.hitmos.fm', 'https://pl2.hitmos.fm/', 'https://pl1.hitmos.fm/']
+            : addonConfig.allowedUrls,
     })
 
     return {
