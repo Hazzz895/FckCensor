@@ -8,7 +8,7 @@ function text(node: Node): string {
     return 'childNodes' in node ? node.childNodes.map(text).join('') : ''
 }
 
-export const HITMOS_TOP_LEVEL_BASE_URI = `hitmoxx.net`
+export const HITMOS_TOP_LEVEL_BASE_URI = `hitmos.fm`
 export const HITMOS_TOP_LEVEL_URI = `https://${HITMOS_TOP_LEVEL_BASE_URI}`
 export const HITMOS_URI = `https://rus.${HITMOS_TOP_LEVEL_BASE_URI}`
 
