@@ -10,7 +10,7 @@ import { postProcess, sources } from './main-api'
 import { ADDON_FAQ_URI, DATA_LIST_URI } from '@/hooks/ui/constants'
 import { showNotificationSafe } from '@/utils/ui-utils'
 import { handleNotifications } from '@/ui/notifications'
-import { getStorageItem, getStorageObject, setStorageItem } from '@/utils/storage'
+import { clearStorageItem, getStorageItem, getStorageObject, setStorageItem } from '@/utils/storage'
 
 const LOCAL_URI = `http://localhost:2007/assets/list_v2.json?name=${addonConfig.id}`
 
@@ -98,38 +98,74 @@ export class MinifiedRemoteSource /*implements RemoteSourceBase*/ {
 }
 
 export class RemoteSource extends Source {
+    private static loadingPromise: Promise<RemoteSource | null> | null = null
+
     public static async load(url: string) {
+        if (list) {
+            return list
+        }
+        if (this.loadingPromise) {
+            return this.loadingPromise
+        }
+
+        this.loadingPromise = this.loadInternal(url).finally(() => {
+            this.loadingPromise = null
+        })
+        return this.loadingPromise
+    }
+
+    private static async loadInternal(url: string) {
         let cachedSource: RemoteSource | null = null
+        const cachedListStorageKey = `CACHED_REMOTE_LIST:${url}`
+
+        const removeCachedSource = () => {
+            if (!cachedSource) return
+            sources.getSourcesCollection().remove(cachedSource)
+            if (list === cachedSource) {
+                list = null
+            }
+            cachedSource = null
+        }
 
         try {
-            if (list) {
-                return list
-            }
-
-            const cachedListStorageKey = `CACHED_REMOTE_LIST:${url}`
-            const cachedList = getStorageObject<RemoteList>(cachedListStorageKey);
-
+            const cachedList = getStorageObject<RemoteList>(cachedListStorageKey)
             if (cachedList) {
                 cachedSource = new RemoteSource(new MinifiedRemoteSource(cachedList))
                 list = cachedSource
                 sources.pushSource(cachedSource)
             }
+        } catch (cacheError) {
+            warn('Failed to apply cached remote list, clearing cache', cacheError)
+            clearStorageItem(cachedListStorageKey)
+            removeCachedSource()
+        }
 
+        try {
             const response = await net.fetch(url, { timeoutMs: 15000 })
             if (!response.ok) {
                 throw new Error('Fetch failed with status ' + response.status + ': ' + response.statusText)
             }
+
             const json: RemoteList = await response.json()
             if (json) {
                 if (Array.isArray(json.notifications)) {
                     handleNotifications(json.notifications)
                 }
 
-                const minifiedSource = new MinifiedRemoteSource(json);
-                list = new RemoteSource(minifiedSource)
+                const rawJson = JSON.stringify(json)
+                const minifiedSource = new MinifiedRemoteSource(json)
+                const freshSource = new RemoteSource(minifiedSource)
+
+                removeCachedSource()
+                list = freshSource
                 sources.pushSource(list)
 
-                setStorageItem(cachedListStorageKey, json)
+                try {
+                    setStorageItem(cachedListStorageKey, rawJson)
+                } catch (storageError) {
+                    warn('Failed to cache remote list', storageError)
+                    clearStorageItem(cachedListStorageKey)
+                }
 
                 log('Loaded remote list')
             } else {
@@ -154,13 +190,9 @@ export class RemoteSource extends Source {
             }
             return null
         } finally {
-            if (cachedSource) {
-                sources.getSourcesCollection().remove(cachedSource)
-                if (list === cachedSource) {
-                    list = null
-                }
-            }
+            removeCachedSource()
         }
+
         return list
     }
 

@@ -8,8 +8,8 @@ export function setStorageItem(key: string, item: any) {
         case 'function': return setStorageItem(key, item());
         default: value = String(item); break;
     }
-    cache.set(key, value);
     localStorage.setItem(key, value);
+    cache.set(key, value);
     return value;
 }
 
@@ -22,9 +22,9 @@ export function getStorageItem(key: string) {
     let value = 'null';
     if (storageValue === null) {
         cache.set(key, String(null));
-    }
-    else {
-        value = setStorageItem(key, storageValue)
+    } else {
+        cache.set(key, storageValue);
+        value = storageValue;
     }
 
     return value;
