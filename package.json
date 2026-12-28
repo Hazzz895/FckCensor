@@ -2,6 +2,7 @@
   "name": "fck-censor",
   "version": "2.1.2",
   "private": true,
+  "packageManager": "yarn@4.19.0",
   "type": "module",
   "description": "Addon for PulseSync to remove censor from Yandex Music",
   "scripts": {
@@ -19,24 +20,24 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "dependencies": {
-    "@pulsesync/addon-sdk": "^0.18.0",
-    "@pulsesync/yamusic-types": "^0.8.0"
+    "@pulsesync/addon-sdk": "^0.23.0",
+    "@pulsesync/yamusic-types": "^0.9.2"
   },
   "devDependencies": {
-    "@types/node": "26.6.4",
-    "@types/react": "19.3.0",
-    "@vitejs/plugin-react": "6.1.2",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@vitejs/plugin-react": "6.4.0",
     "ajv": "^8.21.0",
-    "diff": "^8.0.4",
-    "jsdom": "^26.1.0",
+    "diff": "^10.0.1",
+    "jsdom": "^31.3.0",
     "jsonc-parser": "^3.3.1",
-    "music-metadata": "^11.16.1",
-    "oxfmt": "0.72.0",
-    "parse5": "^7.2.1",
-    "react": "19.3.0",
-    "sass-embedded": "^1.105.1",
+    "music-metadata": "^13.9.1",
+    "oxfmt": "0.85.0",
+    "parse5": "^8.1.1",
+    "react": "19.3.1",
+    "sass-embedded": "^2.3.0",
     "tsx": "^4.23.16",
-    "typescript": "7.0.2",
-    "vite": "8.3.4"
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
   }
 }

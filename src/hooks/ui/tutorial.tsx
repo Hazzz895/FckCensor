@@ -21,6 +21,7 @@ export function createDisabledTrackTutorialTooltip() {
     if (styles.DisabledTrack_TutorialTooltip) {
         tooltip.classList.add(styles.DisabledTrack_TutorialTooltip)
     }
+    tooltip.setAttribute('data-fckcensor-tutorial', '')
     document.body.appendChild(tooltip)
     return tooltip
 }

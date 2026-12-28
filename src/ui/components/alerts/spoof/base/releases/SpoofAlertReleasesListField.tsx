@@ -39,7 +39,6 @@ export abstract class SpoofAlertReleasesListField<T> extends SpoofAlertEntityPro
                 Tag="div"
                 style="display: flex; gap: 8px; flex-direction: column"
                 header={this.title}
-                class={styles.i + ' ' + ' EditContentModal_input__8O8GH EditContentModal_field__rexIL'}
             >
                 {this.fillElements().map(n => {
                     this.releaseNodes.push(n)

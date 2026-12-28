@@ -76,7 +76,7 @@ export function ReleaseNode({
                 style="width: 5rem !important;"
                 value={displayIndex}
                 placeholder={String(displayIndex)}
-                class={styles.i + ' ' + 'EditContentModal_input__8O8GH'}
+                class={styles.i}
                 oninput={handleIndexInput}
             />
         )

@@ -24,7 +24,7 @@ export class AddEntityToListField<T extends Release> extends Searchable<T> {
                 />
             )
             field.querySelector('input')?.replaceWith(super.render())
-            this.input?.classList.add('EditContentModal_input__8O8GH', styles.i)
+            this.input?.classList.add(styles.i)
             return field
         }
     }
