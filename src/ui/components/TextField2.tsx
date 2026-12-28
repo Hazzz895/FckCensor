@@ -10,9 +10,11 @@ class TextField2 extends ElementWrap implements IGetValue<string> {
     private input?: HTMLInputElement
 
     protected createInput() {
-        return this.input = <input class={'kAYDswAvA1AJoAzRV4rY EditContentModal_input__8O8GH ' + styles.i} placeholder={this.placeholder ?? ''}>
-            {this.value}
-        </input> as unknown as HTMLInputElement
+        const input = document.createElement('input')
+        input.className = styles.i
+        input.placeholder = this.placeholder ?? ''
+        input.value = this.value ?? ''
+        return (this.input = input)
     }
 
     public getValue() {
@@ -27,10 +29,12 @@ class TextField2 extends ElementWrap implements IGetValue<string> {
     }
 
     protected render(): HTMLElement {
-        return <div class="EditContentModal_field__rexIL">
-                    {this.header ? <div class="_MWOVuZRvUQdXKTMcOPx g3qWNP6xl__7qxNmtrvd _3_Mxw7Si7j2g4kWjlpR EditContentModal_label__Cf3Kp">{this.header}</div> : ''}
-                    {this.createInput()}
-                </div>
+        return (
+            <div class={styles.Field}>
+                {this.header ? <div class={styles.FieldLabel}>{this.header}</div> : null}
+                {this.createInput()}
+            </div>
+        )
     }
 
     public reRenderElement() {

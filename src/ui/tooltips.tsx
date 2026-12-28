@@ -3,8 +3,8 @@ import styles from '@/styles.module.scss'
 import { JSX } from '@/jsx-runtime'
 import { setNativeTooltip, showNativeTooltip } from '@pulsesync/addon-sdk'
 
-const TOOLTIP_ID = (styles as any).FckCensorTooltip
-const CLOSABLE_TOOLTIP_ID = (styles as any).ClosableTooltip
+const TOOLTIP_ID = styles.FckCensorTooltip
+const CLOSABLE_TOOLTIP_ID = 'FckCensorClosableTooltip'
 
 let stopTooltip: (() => void) | undefined
 
@@ -39,23 +39,21 @@ export function ClosableTooltip({
     children,
     id = CLOSABLE_TOOLTIP_ID,
     onclose: onClose = null,
+    class: className,
     ...props
 }: {
     children: JSX.Child
     id: string
     onclose: null | (() => void)
+    class?: string
 }) {
     if (!id) id = CLOSABLE_TOOLTIP_ID
     removeTooltip(id)
     const tooltip = (
         <div id={id}>
-            <div class="QhR4J536RmNHBB5bZYwF" data-test-id={id} tabindex="-1" role="tooltip" {...props}>
-                <div class={`_MWOVuZRvUQdXKTMcOPx Ai2iRN9elHpk_u5splD6 _3_Mxw7Si7j2g4kWjlpR Fqg1VWCJUfasVVxqICeO1 ${styles.Content}`}>
-                    <div class="TooltipWithTitle_text__ElBtq">
-                        <span class="_MWOVuZRvUQdXKTMcOPx Ai2iRN9elHpk_u5splD6 ZYV27jeWd30QDXu4GhaH TooltipWithTitle_description__HsGcR">
-                            {children}
-                        </span>
-                    </div>
+            <div class={className ? `${styles.Tooltip} ${className}` : styles.Tooltip} data-test-id={id} tabindex="-1" role="tooltip" {...props}>
+                <div class={styles.Content}>
+                    <div>{children}</div>
                     <div class={styles.TooltipButtons}>
                         <CloseButton
                             onclick={() => {

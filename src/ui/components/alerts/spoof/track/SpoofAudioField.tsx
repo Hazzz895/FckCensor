@@ -67,7 +67,7 @@ export class SpoofAudioField extends SpoofAlertEntityPropertyField<number | unde
     protected render(): HTMLElement {
         return (
             <div
-                class={'EditContentModal_field__rexIL ' + styles.i}
+                class={`${styles.Field} ${styles.i}`}
                 style="display: grid; align-items: center; grid-template-columns: 1fr 1fr; gap: 24px"
             >
                 <ActionButton onclick={this.onReplaceButtonClick.bind(this)} style="width: 100%">

@@ -1,4 +1,5 @@
 import { JSX } from '@/jsx-runtime'
+import styles from '@/styles.module.scss'
 import { listenAddNodes } from './observer'
 import { getEntityIdFromNode, getContextMenuSource } from '@/utils/ui-utils'
 import { createAlbumSpoofAlertFor, createArtistSpoofAlertFor, createTrackSpoofAlertFor } from '@/ui/components/alerts/spoof/spoof-alert'
@@ -76,7 +77,7 @@ export function Option({ label, icon, onclick }: OptionAttributes) {
         <button
             onclick={onclick}
             fckcensoroption
-            class="cpeagBA1_PblpJn8Xgtv UDMYhpDjiAFT3xUx268O dgV08FKVLZKFsucuiryn IlG7b1K0AD7E7AMx6F5p HbaqudSqu7Q3mv3zMPGr qU2apWBO1yyEK0lZ3lPO kc5CjvU5hT9KEj0iTt3C EiyUV4aCJzpfNzuihfMM"
+            class={`${styles.Button} ${styles.MenuButton}`}
             type="button"
             role="menuitem"
             data-test-id="CONTEXT_MENU_SPOOF_BUTTON"
@@ -84,12 +85,10 @@ export function Option({ label, icon, onclick }: OptionAttributes) {
             aria-live="off"
             aria-busy="false"
         >
-            <span class="JjlbHZ4FaP9EAcR_1DxF">
-                <svg class="J9wTKytjOWG73QMoN5WP elJfazUBui03YWZgHCbW vqAVPWFJlhAOleK_SLk4 l3tE1hAMmBj2aoPPwU08" focusable="false" aria-hidden="true">
-                    <use xlink:href={`/icons/sprite.svg#${icon}`}></use>
-                </svg>
-                {label}
-            </span>
+            <svg class={styles.Icon} focusable="false" aria-hidden="true">
+                <use xlink:href={`/icons/sprite.svg#${icon}`}></use>
+            </svg>
+            {label}
         </button>
     )
 }

@@ -22,7 +22,7 @@ export default class SpoofAlertCustomPropertyField extends SpoofAlertEntityPrope
 
         this.propertyValueField = <TextField oninput={this.onValueChanged.bind(this)} placeholder="Значение" />
         this.propertyTypeField = (
-            <select onchange={this.onTypeChanged.bind(this)} class={'EditContentModal_field__rexIL EditContentModal_input__8O8GH ' + styles.i}>
+            <select onchange={this.onTypeChanged.bind(this)} class={`${styles.Field} ${styles.i}`}>
                 <option value="string">Строка</option>
                 <option value="number">Число</option>
                 <option value="boolean">Логическое</option>
@@ -36,7 +36,7 @@ export default class SpoofAlertCustomPropertyField extends SpoofAlertEntityPrope
         }
 
         const x = <CloseButton onclick={onClose.bind(this)} style="align-self: center" />
-        x.classList.add('EditContentModal_field__rexIL')
+        x.classList.add(styles.Field)
 
         return (
             <div class={styles.AddSpoofAlertFieldFieldGrid}>
@@ -109,15 +109,13 @@ export default class SpoofAlertCustomPropertyField extends SpoofAlertEntityPrope
         const fits = !error
 
         const input = this.propertyValueField.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')!
-        input.classList.toggle('EditContentModal_input_error__fxTOr', !fits)
-        input.classList.toggle('kAYDswAvA1AJoAzRV4rY', fits)
+        input.setAttribute('aria-invalid', String(!fits))
 
         let errorLabel = this.propertyValueField.querySelector<HTMLElement>('[data-test-id="ERROR_LABEL"]')
         if (!fits) {
             if (!errorLabel) {
                 errorLabel = (
                     <div
-                        class="_MWOVuZRvUQdXKTMcOPx Ai2iRN9elHpk_u5splD6 _3_Mxw7Si7j2g4kWjlpR"
                         data-test-id="ERROR_LABEL"
                         style="color: var(--ym-message-color-error-text-enabled); margin-block-start: var(--ym-spacer-size-xs);"
                     />
@@ -209,7 +207,7 @@ export default class SpoofAlertCustomPropertyField extends SpoofAlertEntityPrope
 
 export function AddSpoofAlertFieldButton({ children, ...props }: JSX.HTMLAttributes) {
     return (
-        <button {...props} class={`EditContentModal_input__8O8GH EditContentModal_field__rexIL ${styles.AddSpoofAlertFieldField}`}>
+        <button {...props} class={`${styles.Button} ${styles.Field} ${styles.AddSpoofAlertFieldField}`}>
             {children ?? 'Добавить поле'}
         </button>
     )

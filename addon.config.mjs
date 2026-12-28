@@ -11,6 +11,8 @@ const addonConfig = {
         'forea.adoxid'
     ],
     type: 'script',
+    // The disabled-track rule targets native rows outside the addon's DOM.
+    cssScope: 'global',
     requirements: {
         minHostApi: 1,
         capabilities: ['native-ui-v2', 'resource-read-v1', 'resource-hooks-v1', 'metadata-overrides-v1', 'library-overrides-v1'],

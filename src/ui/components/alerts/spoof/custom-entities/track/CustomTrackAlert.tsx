@@ -10,7 +10,7 @@ export class CustomTrackAlert extends SpoofTrackAlert {
 
     protected getChildren() {
         const warning = (
-            <TutorialTooltip id={null!} onclose={() => warning.remove()} class="QhR4J536RmNHBB5bZYwF EditContentModal_field__rexIL">
+            <TutorialTooltip id={null!} onclose={() => warning.remove()}>
                 Создавать пользовательские треки через аддон не рекомендуется, их нельзя добавлять в плейлисты или лайкать. Вместо этого воспользуйтесь встроенной функцией Яндекс.Музыки по загрузке локальных треков. 
             </TutorialTooltip>
         )
