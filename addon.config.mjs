@@ -5,13 +5,12 @@ const addonConfig = {
     directoryName: '78d083c5-0510-4c41-b3de-41aab30a9fc5',
     name: 'FckCensor',
     description: 'Автоматически убирает цензуру и позволяет делать это вручную.',
-    version: '2.1.2',
+    version: '2.2.0',
     author: [
         'Hazzz895',
         'forea.adoxid'
     ],
     type: 'script',
-    // The disabled-track rule targets native rows outside the addon's DOM.
     cssScope: 'global',
     requirements: {
         minHostApi: 1,
