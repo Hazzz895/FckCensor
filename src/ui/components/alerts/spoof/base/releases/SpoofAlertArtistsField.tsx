@@ -10,10 +10,7 @@ import { removeTooltip } from '@/ui/tooltips'
 import { findLocalArtistByName, isCustomArtistId, normalizeArtistName, storeNewLocalArtist } from '../../custom-entities/custom-entity-artists'
 
 export function AddButton({ ...props }: JSX.HTMLAttributes) {
-    const addButton = <CloseButton {...props} />
-    addButton.querySelector('svg > use')!.setAttributeNS('http://www.w3.org/1999/xlink', 'href', '/icons/sprite.svg#add_xxs')
-    addButton.classList.remove('YUY9QjXr1E4DQfQdMjGt')
-    return addButton
+    return <CloseButton icon="add_xxs" aria-label="Добавить" {...props} />
 }
 
 export class SpoofAlertArtistsField extends SpoofAlertEntityPropertyField<Artist[]> {
@@ -68,7 +65,6 @@ export class SpoofAlertArtistsField extends SpoofAlertEntityPropertyField<Artist
                 Tag="div"
                 style="display: flex; gap: 8px; flex-wrap: wrap"
                 header="Исполнители"
-                class={styles.i + ' ' + ' EditContentModal_input__8O8GH EditContentModal_field__rexIL'}
             ></TextField>
         )
         this.renderArtists()
@@ -83,7 +79,7 @@ export class SpoofAlertArtistsField extends SpoofAlertEntityPropertyField<Artist
     }
 
     renderArtists() {
-        const container = this.element.querySelector('.EditContentModal_field__rexIL > .EditContentModal_input__8O8GH')!
+        const container = this.element.querySelector(`.${styles.i}`)!
         container.innerHTML = ''
         this.artistNodes = []
 

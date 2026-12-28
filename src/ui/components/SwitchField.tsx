@@ -1,7 +1,5 @@
 import { SpoofAlertBase } from './alerts/spoof/base/SpoofAlertBase'
 import { SpoofAlertEntityPropertyField } from './alerts/spoof/base/SpoofAlertEntityPropertyField'
-import ElementWrap from './ElementWrap'
-import { IGetValue } from './IGetValue'
 import styles from '@/styles.module.scss'
 
 export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
@@ -49,22 +47,12 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
 
     protected render(): HTMLElement {
         const el = (
-            <div class={styles.Switch + ' EditContentModal_field__rexIL'}>
-                <div class={styles.Switch}>
-                    {
-                        (this.labelElement = (
-                            <div
-                                class="_MWOVuZRvUQdXKTMcOPx LezmJlldtbHWqU7l1950 oyQL2RSmoNbNQf3Vc6YI V3WU123oO65AxsprotU9 Vi7Rd0SZWqD17F0872TB"
-                                aria-hidden="true"
-                                style="-webkit-line-clamp: 1;"
-                            />
-                        ))
-                    }
-                </div>
+            <div class={`${styles.Switch} ${styles.Field}`}>
+                {(this.labelElement = <span aria-hidden="true" />)}
                 {
                     (this.switchButton = (
                         <button
-                            class="cpeagBA1_PblpJn8Xgtv _eTRQi5ADZCUvUKMZqJU zIMibMuH7wcqUoW7KH1B IlG7b1K0AD7E7AMx6F5p rWukOKAJh5Ga7JuIp62L undefined qU2apWBO1yyEK0lZ3lPO rqUESGQ8jp3tbDawOzuG GJh5PwV9GyFuKhlG6pQz"
+                            class={styles.SwitchButton}
                             type="button"
                             role="switch"
                             aria-checked={String(this._value)}
@@ -72,9 +60,7 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
                             aria-busy="false"
                             onclick={() => (this.value = !this.value)}
                         >
-                            <span class="JjlbHZ4FaP9EAcR_1DxF">
-                                <div class="aw9IoPC0GuAC7Hmf825u KC8t9NStVmQ1_VY54KH4"></div>
-                            </span>
+                            <span class={styles.SwitchThumb} aria-hidden="true" />
                         </button>
                     ))
                 }
@@ -89,14 +75,6 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
         if (this.switchButton) {
             this.switchButton.setAttribute('aria-checked', String(this.value))
 
-            const enabledDisabled = [
-                ['_eTRQi5ADZCUvUKMZqJU', '_eTRQi5ADZCUvUKMZqJU'],
-                ['iJVAJMgccD4vj4E4o068', 'nHWc2sto1C6Gm0Dpw_l0'],
-            ]
-            this.switchButton.classList.remove(...enabledDisabled[+this.value])
-            this.switchButton.classList.add(...enabledDisabled[+!this.value])
-
-            this.switchButton.querySelector('span > div')?.classList.toggle('KC8t9NStVmQ1_VY54KH4', this.value)
             this.switchButton.toggleAttribute('disabled', this.disabled)
         }
     }
@@ -105,8 +83,8 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
         if (this.labelElement) {
             this.labelElement.textContent = this.label
             this.labelElement.title = this.label
-            this.labelElement.parentElement!.toggleAttribute('disabled', this.disabled)
         }
+        this.switchButton?.setAttribute('aria-label', this.label)
     }
 
     getValue() {

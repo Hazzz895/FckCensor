@@ -61,7 +61,16 @@
 
 .Content {
     display: flex;
-    flex-direction: row;
+    align-items: center;
+    gap: var(--ym-spacer-size-xs, 8px);
+}
+
+.Tooltip {
+    padding: var(--ym-spacer-size-s, 10px);
+    border-radius: var(--ym-radius-size-m, 8px);
+    background: var(--ym-background-color-primary-enabled-popover, #262626);
+    color: var(--ym-controls-color-primary-text-enabled, #fff);
+    font-size: var(--ym-font-size-label-s, 13px);
 }
 
 .DisabledTrack_TutorialTooltip {
@@ -91,8 +100,107 @@ body:has(.DisabledTrack_TutorialTooltip) :global(.CommonTrack_root__i6shE.Common
     align-items: center;
 }
 
+.Button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ym-spacer-size-xs, 8px);
+    border: 0;
+    border-radius: var(--ym-radius-size-m, 8px);
+    padding: var(--ym-spacer-size-s, 10px) var(--ym-spacer-size-m, 12px);
+    background: var(--ym-controls-color-secondary-default-enabled, #343434);
+    color: var(--ym-controls-color-secondary-on_default-enabled, #fff);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: var(--ym-controls-color-secondary-default-hovered, #454545);
+    }
+
+    &:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: -2px;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}
+
+.ActionButton {
+    @extend .Button;
+    padding: var(--ym-spacer-size-m, 12px);
+    border-radius: var(--ym-radius-size-xxxl, 999px);
+    background: var(--ym-controls-color-primary-default-enabled, #fc0);
+    color: var(--ym-controls-color-primary-on_default-enabled, #000);
+
+    &:hover:not(:disabled) {
+        background: var(--ym-controls-color-primary-default-hovered, #e5b800);
+    }
+
+    &:disabled {
+        background: var(--ym-controls-color-primary-default-disabled, #333);
+        color: var(--ym-controls-color-primary-on_default-disabled, #999);
+        opacity: 1;
+    }
+}
+
+.Icon {
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    fill: currentColor;
+}
+
 .CloseButton {
-    height: fit-content;
+    flex: none;
+    padding: var(--ym-spacer-size-xs, 8px);
+    border-radius: var(--ym-radius-size-round, 50%);
+}
+
+.MenuButton,
+.SettingsButton {
+    justify-content: flex-start;
+    width: 100%;
+    background: transparent;
+    color: var(--ym-controls-color-primary-text-enabled, #fff);
+    text-align: start;
+}
+
+.SettingsButton {
+    justify-content: space-between;
+}
+
+.SecondaryText {
+    color: var(--ym-controls-color-primary-text-enabled_variant, #999);
+}
+
+.AlertBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--ym-z-index-popover);
+    background: rgb(0 0 0 / 55%);
+}
+
+.AlertDialog {
+    overflow: hidden;
+    border-radius: var(--ym-radius-size-xl, 16px);
+    background: var(--ym-background-color-primary-enabled-popover, #262626);
+    color: var(--ym-controls-color-primary-text-enabled, #fff);
+}
+
+.AlertHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ym-spacer-size-m, 12px);
+    padding: var(--ym-spacer-size-l, 16px);
+
+    h3 {
+        margin: 0;
+    }
 }
 
 .MaxWidthHeight {
@@ -147,6 +255,9 @@ body:has(.DisabledTrack_TutorialTooltip) :global(.CommonTrack_root__i6shE.Common
 }
 
 .AlertButtons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ym-spacer-size-xs, 8px);
     flex: 0 0 auto;
     padding: var(--ym-spacer-size-l);
 
@@ -163,6 +274,7 @@ body:has(.DisabledTrack_TutorialTooltip) :global(.CommonTrack_root__i6shE.Common
     overscroll-behavior: contain;
     min-height: 0;
     flex: 1 1 auto;
+    padding-inline: var(--ym-spacer-size-l, 16px);
     scrollbar-color: var(--ym-controls-color-secondary-default-enabled) transparent;
 }
 
@@ -179,7 +291,9 @@ body:has(.DisabledTrack_TutorialTooltip) :global(.CommonTrack_root__i6shE.Common
     width: 100%;
     font: inherit;
     box-sizing: border-box;
+    border-radius: var(--ym-radius-size-m, 8px);
     border: 2px dashed var(--ym-controls-color-primary-text-enabled);
+    background: transparent;
     color: var(--ym-controls-color-primary-text-enabled);
     cursor: pointer;
 }
@@ -192,8 +306,7 @@ body:has(.DisabledTrack_TutorialTooltip) :global(.CommonTrack_root__i6shE.Common
 
 .input {
     box-sizing: border-box;
-    border: 0px;
-    outline: 0px;
+    border: 0;
     color: var(--ym-controls-color-primary-text-enabled);
     font: inherit;
 }
@@ -203,6 +316,33 @@ body:has(.DisabledTrack_TutorialTooltip) :global(.CommonTrack_root__i6shE.Common
     width: 100%;
     min-height: 2.75rem;
     padding: var(--ym-spacer-size-m) var(--ym-spacer-size-m);
+    border-radius: var(--ym-radius-size-m, 8px);
+    background: var(--ym-controls-color-secondary-default-enabled, #343434);
+
+    &:focus-visible,
+    &:focus-within {
+        outline: 2px solid var(--ym-controls-color-secondary-outline-selected_stroke, currentColor);
+        outline-offset: -2px;
+    }
+
+    &[aria-invalid='true'] {
+        box-shadow: inset 0 0 0 2px var(--ym-message-color-error-text-enabled, #f66);
+    }
+
+    option {
+        background: var(--ym-background-color-primary-enabled-popover, #262626);
+        color: var(--ym-controls-color-primary-text-enabled, #fff);
+    }
+}
+
+.Field {
+    margin-block-end: var(--ym-spacer-size-l, 16px);
+    min-width: 0;
+}
+
+.FieldLabel {
+    margin-block-end: var(--ym-spacer-size-xs, 8px);
+    color: var(--ym-controls-color-primary-text-enabled_variant, #999);
 }
 
 .TabbedArtist {
@@ -256,12 +396,6 @@ body:has(.DisabledTrack_TutorialTooltip) :global(.CommonTrack_root__i6shE.Common
         height: 30px;
         flex: 0 0 30px;
     }
-}
-
-option {
-    @extend .i;
-    background-color: black;
-    color: white;
 }
 
 .CoverAndTitleContainer {
@@ -327,17 +461,65 @@ option {
     justify-content: space-between;
     padding-block-end: var(--ym-spacer-size-xxxs);
     padding-block-start: var(--ym-spacer-size-xxxs);
+    color: var(--ym-controls-color-primary-text-enabled_variant, #999);
     transition: color var(--ym-duration-transition);
     gap: 10px;
 }
 
-.Switch[disabled] {
+.Switch:has(:disabled) {
     color: var(--ym-controls-color-primary-text-disabled);
-    transition: color var(--ym-duration-transition);
 }
 
-.Switch:not([disabled]) {
-    color: var(--ym-controls-color-primary-text-enabled_variant);
+.SwitchButton {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    width: 2.5rem;
+    height: 1.5rem;
+    padding: 0.1875rem;
+    border: 0;
+    border-radius: var(--ym-radius-size-round, 999px);
+    background: var(--ym-controls-color-secondary-default-hovered, #555);
+    color: var(--ym-controls-color-primary-text-enabled, #fff);
+    cursor: pointer;
+
+    &[aria-checked='true'] {
+        background: var(--ym-controls-color-primary-default-enabled, #fc0);
+        color: var(--ym-controls-color-primary-on_default-enabled, #181818);
+
+        .SwitchThumb {
+            transform: translateX(1rem);
+        }
+
+        &:dir(rtl) .SwitchThumb {
+            transform: translateX(-1rem);
+        }
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ym-controls-color-primary-text-enabled, #fff);
+        outline-offset: 2px;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}
+
+.SwitchThumb {
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 50%;
+    background: currentColor;
+    transition: transform var(--ym-duration-transition, 0.2s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .SwitchThumb {
+        transition: none;
+    }
 }
 
 .ChangableCoverRoot {
@@ -356,6 +538,8 @@ option {
 .ChangableCoverRoot_button {
     width: 100%;
     height: 100%;
+    padding: 0;
+    overflow: hidden;
 
     > [data-test-id='ENTITY_COVER_NULL_IMAGE'] {
         width: 100%;
@@ -364,9 +548,23 @@ option {
 }
 
 .Cover {
+    display: block;
     aspect-ratio: 1;
     height: 100%;
     width: 100%;
+    border-radius: var(--ym-radius-size-m, 8px);
+    object-fit: cover;
+}
+
+.MiniCover {
+    border-radius: var(--ym-radius-size-s, 4px);
+}
+
+.CoverPlaceholder {
+    display: grid;
+    place-items: center;
+    background: var(--ym-controls-color-secondary-default-enabled, #343434);
+    color: var(--ym-controls-color-primary-text-enabled_variant, #999);
 }
 
 .CursorPointer {

@@ -1,4 +1,5 @@
 import { JSX } from '@/jsx-runtime'
+import styles from '@/styles.module.scss'
 import { listenAddNodes, unlistenAddNodes } from './observer'
 import { Artist, OuterArtist, SpoofableEntity, SpoofableType } from '@/types'
 import { createCustomAlbumAlertFor, createCustomTrackAlertFor } from '@/ui/components/alerts/spoof/custom-entities/custom-entities-alert'
@@ -66,19 +67,13 @@ function addAddCustomEntityButton(container: HTMLElement, type: SpoofableType, l
 
 export function HeaderActionButton({ children, icon, ...props }: JSX.HTMLAttributes) {
     return (
-        <button
-            class="kc5CjvU5hT9KEj0iTt3C cpeagBA1_PblpJn8Xgtv iJVAJMgccD4vj4E4o068 zIMibMuH7wcqUoW7KH1B IlG7b1K0AD7E7AMx6F5p nHWc2sto1C6Gm0Dpw_l0 WtFdWDF44egSVM_YiMUX qU2apWBO1yyEK0lZ3lPO PageHeaderPlaylistUgcUploadButton_button__mWtCr"
-            fckcensorbutton
-            {...props}
-        >
-            <span class="JjlbHZ4FaP9EAcR_1DxF">
-                {icon && (
-                    <svg class="J9wTKytjOWG73QMoN5WP elJfazUBui03YWZgHCbW l3tE1hAMmBj2aoPPwU08">
-                        <use xlink:href={`/icons/sprite.svg#${icon}`}></use>
-                    </svg>
-                )}
-                {children}
-            </span>
+        <button class={styles.Button} type="button" fckcensorbutton {...props}>
+            {icon && (
+                <svg class={styles.Icon} focusable="false" aria-hidden="true">
+                    <use xlink:href={`/icons/sprite.svg#${icon}`}></use>
+                </svg>
+            )}
+            {children}
         </button>
     )
 }

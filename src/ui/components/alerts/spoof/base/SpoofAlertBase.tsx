@@ -107,7 +107,7 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
         }
 
         const jsonContent = (
-            <pre style="color: var(--ym-controls-color-secondary-text-enabled_variant)" class={'EditContentModal_input__8O8GH ' + styles.i} />
+            <pre style="color: var(--ym-controls-color-secondary-text-enabled_variant)" class={styles.i} />
         )
         let jsonStructureRendered = false
         const jsonStructure = (
@@ -119,7 +119,7 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
                     jsonContent.textContent = JSON.stringify((this.realEntity as any)?.toJSON?.() || this.entity, null, 4).replace('\\n', '\n')
                 }}
             >
-                <summary class="EditContentModal_field__rexIL">JSON-структура</summary>
+                <summary class={styles.Field}>JSON-структура</summary>
                 {jsonContent}
             </details>
         )
@@ -149,7 +149,7 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
         let liteModeTooltip = null
         if (!externalEditor && settings.store.liteMode && shouldShowTutorial(LITE_MODE_WARNING)) {
             liteModeTooltip = (
-                <TutorialTooltip id={LITE_MODE_WARNING} class="QhR4J536RmNHBB5bZYwF EditContentModal_field__rexIL">
+                <TutorialTooltip id={LITE_MODE_WARNING} class={styles.Field}>
                     Включен упрощённый режим. Изменения{this.type === 'track' ? ' (кроме аудиопотока) ' : ''} не будут применены на{' '}
                     {localizeSpoofableType(this.type)} до отключения.{this.type === 'track' ? ' Подмена аудиопотока будет применена.' : ''}
                 </TutorialTooltip>
@@ -159,13 +159,13 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
         const content = (
             <div>
                 {liteModeTooltip}
-                <div class={'EditContentModal_field__rexIL ' + styles.CoverAndTitleContainer}>
+                <div class={`${styles.Field} ${styles.CoverAndTitleContainer}`}>
                     {coverFieldElement}
                     {titleField}
                 </div>
                 {childrenNode}
-                <details class="EditContentModal_field__rexIL">
-                    <summary class="EditContentModal_field__rexIL">
+                <details class={styles.Field}>
+                    <summary class={styles.Field}>
                         <div style="display: inline-flex">
                             Дополнительные поля (продвинуто)
                             <a
