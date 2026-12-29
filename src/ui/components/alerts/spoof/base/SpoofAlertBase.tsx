@@ -20,6 +20,7 @@ import { ADDON_FAQ_URI } from '@/hooks/ui/constants'
 import { LITE_MODE_WARNING, shouldShowTutorial, TutorialTooltip } from '@/hooks/ui/tutorial'
 import { settings } from '@/settings'
 import { isCustomEntity } from '../custom-entities/custom-entity-id-counter'
+import FaqButton from '@/ui/components/FaqButton'
 
 export type SpoofRemoveAction = 'remove' | 'cancel' | 'restore'
 
@@ -168,17 +169,7 @@ export abstract class SpoofAlertBase<T extends SpoofableEntity = SpoofableEntity
                     <summary class={styles.Field}>
                         <div style="display: inline-flex">
                             Дополнительные поля (продвинуто)
-                            <a
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                class="buOTZq_TKQOVyjMLrXvB Meta_root_withSecondaryColor___uENY"
-                                href={
-                                    ADDON_FAQ_URI +
-                                    '#%D0%B4%D0%BE%D0%BF%D0%BE%D0%BB%D0%BD%D0%B8%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D1%8B%D0%B5-%D0%BF%D0%BE%D0%BB%D1%8F-%D0%BF%D0%BE%D0%B4%D0%BC%D0%B5%D0%BD%D1%8B-%D0%BF%D1%80%D0%BE%D0%B4%D0%B2%D0%B8%D0%BD%D1%83%D1%82%D0%BE'
-                                }
-                            >
-                                <Badge icon="info_xxs" description="Нажмите, чтобы узнать как работать с дополнительными полями" />
-                            </a>
+                            <FaqButton anchor='дополнительные-поля-подмены-продвинуто' description="Нажмите, чтобы узнать как работать с дополнительными полями"/>
                         </div>
                     </summary>
                     {jsonStructure}

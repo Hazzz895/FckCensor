@@ -1,3 +1,4 @@
+import { JSX } from '@/jsx-runtime'
 import { SpoofAlertBase } from './alerts/spoof/base/SpoofAlertBase'
 import { SpoofAlertEntityPropertyField } from './alerts/spoof/base/SpoofAlertEntityPropertyField'
 import styles from '@/styles.module.scss'
@@ -5,7 +6,7 @@ import styles from '@/styles.module.scss'
 export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
     public constructor(
         alert: SpoofAlertBase,
-        protected _label: string,
+        protected _label: JSX.Child,
         propertyName?: string,
         private _value: boolean = false,
         private _disabled: boolean = false,
@@ -16,7 +17,6 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
     set disabled(v: boolean) {
         this._disabled = v
         this.updateSwitchButtonState()
-        this.updateLabel()
     }
 
     get disabled() {
@@ -32,9 +32,9 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
         return this._value
     }
 
-    set label(v: string) {
+    set label(v: JSX.Child) {
         this._label = v
-        this.updateLabel()
+        this.reRenderElement()
     }
 
     get label() {
@@ -43,12 +43,10 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
 
     private switchButton?: HTMLElement
 
-    private labelElement?: HTMLElement
-
     protected render(): HTMLElement {
         const el = (
             <div class={`${styles.Switch} ${styles.Field}`}>
-                {(this.labelElement = <span aria-hidden="true" />)}
+                {this.label}
                 {
                     (this.switchButton = (
                         <button
@@ -67,7 +65,6 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
             </div>
         )
         this.updateSwitchButtonState()
-        this.updateLabel()
         return el
     }
 
@@ -77,14 +74,6 @@ export class SwitchField extends SpoofAlertEntityPropertyField<boolean> {
 
             this.switchButton.toggleAttribute('disabled', this.disabled)
         }
-    }
-
-    private updateLabel() {
-        if (this.labelElement) {
-            this.labelElement.textContent = this.label
-            this.labelElement.title = this.label
-        }
-        this.switchButton?.setAttribute('aria-label', this.label)
     }
 
     getValue() {

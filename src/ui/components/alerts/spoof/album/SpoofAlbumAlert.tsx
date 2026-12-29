@@ -7,6 +7,7 @@ import { spoofAllNodesFor } from '@/utils/ui-utils'
 import { SpoofAlertAlbumTrackListField } from './SpoofAlertAlbumTrackListField'
 import { SwitchField } from '@/ui/components/SwitchField'
 import { reloadAlbumPage } from '@/ui/albums'
+import FaqButton from '@/ui/components/FaqButton'
 
 export class SpoofAlbumAlert extends SpoofEntityWithArtistsAlert<Album> {
     public constructor(data: Album, scrim?: HTMLElement, title: string = 'Подмена альбома') {
@@ -19,17 +20,20 @@ export class SpoofAlbumAlert extends SpoofEntityWithArtistsAlert<Album> {
 
     protected getChildren() {
         const fckCensorData = this.album.__fckCensor ?? sources.getFckCensorData('album', this.id)
+        this.spoofVolumesArtistsSwitch = new SwitchField(
+            this,
+            <span style='display: inline-flex'>
+                Подменить исполнителей для треков
+                <FaqButton anchor='что-делает-переключатель-подменить-исполнителей-для-треков' description='Нажмте, чтобы узнать что делает этот переключатель'/>
+            </span>,
+            undefined,
+            !!fckCensorData?.replaceArtistsInAlbumVolumes,
+        );
+
         const el = (
             <div>
                 {super.getChildren()}
-                {
-                    (this.spoofVolumesArtistsSwitch = new SwitchField(
-                        this,
-                        'Подменить исполнителей для треков',
-                        undefined,
-                        !!fckCensorData?.replaceArtistsInAlbumVolumes,
-                    )).element
-                }
+                {this.spoofVolumesArtistsSwitch.element}
                 {this.addPropertyField(new SpoofAlertAlbumTrackListField(this))}
             </div>
         )
