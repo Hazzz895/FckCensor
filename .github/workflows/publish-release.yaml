@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,6 +30,7 @@ jobs:
         id: release-info
         env:
           BEFORE: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           node --input-type=module <<'NODE'
           import { execFileSync } from 'node:child_process'
@@ -38,6 +40,7 @@ jobs:
 
           const output = process.env.GITHUB_OUTPUT
           const before = process.env.BEFORE
+          const eventName = process.env.EVENT_NAME
           const currentConfig = readFileSync('addon.config.mjs', 'utf8')
           const readField = (source, field) => {
             const match = source.match(new RegExp(`\\b${field}\\s*:\\s*(['"])([^'"]+)\\1`))
@@ -54,23 +57,25 @@ jobs:
             throw new Error(`Invalid addon directoryName: ${directoryName}`)
           }
 
-          if (!before || /^0+$/.test(before)) {
-            appendFileSync(output, 'release=false\n')
-            console.log('No previous commit is available; skipping release.')
-            process.exit(0)
-          }
+          if (eventName !== 'workflow_dispatch') {
+            if (!before || /^0+$/.test(before)) {
+              appendFileSync(output, 'release=false\n')
+              console.log('No previous commit is available; skipping release.')
+              process.exit(0)
+            }
 
-          let previousConfig
-          try {
-            previousConfig = execFileSync('git', ['show', `${before}:addon.config.mjs`], { encoding: 'utf8' })
-          } catch (error) {
-            throw new Error(`Could not read addon.config.mjs from previous commit ${before}`, { cause: error })
-          }
-          const previousVersion = readField(previousConfig, 'version')
-          if (currentVersion === previousVersion) {
-            appendFileSync(output, 'release=false\n')
-            console.log(`Addon version is unchanged (${currentVersion}); skipping build and release.`)
-            process.exit(0)
+            let previousConfig
+            try {
+              previousConfig = execFileSync('git', ['show', `${before}:addon.config.mjs`], { encoding: 'utf8' })
+            } catch (error) {
+              throw new Error(`Could not read addon.config.mjs from previous commit ${before}`, { cause: error })
+            }
+            const previousVersion = readField(previousConfig, 'version')
+            if (currentVersion === previousVersion) {
+              appendFileSync(output, 'release=false\n')
+              console.log(`Addon version is unchanged (${currentVersion}); skipping build and release.`)
+              process.exit(0)
+            }
           }
 
           const changelog = readFileSync('CHANGELOG.md', 'utf8')
